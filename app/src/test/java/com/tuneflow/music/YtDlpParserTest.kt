@@ -87,6 +87,50 @@ class YtDlpParserTest {
     }
 
     @Test
+    fun `parseFlatPlaylistJson strips surrounding warnings skips live entries and deduplicates`() {
+        val noisyJson = """
+            WARNING: some deprecation warning
+            {
+              "id": "ytsearch4:lofi",
+              "entries": [
+                {
+                  "id": "live1234567",
+                  "title": "Lofi Radio Live",
+                  "live_status": "is_live",
+                  "uploader": "Lofi Girl"
+                },
+                {
+                  "id": "soon1234567",
+                  "title": "Upcoming Premiere",
+                  "live_status": "is_upcoming",
+                  "uploader": "Channel"
+                },
+                {
+                  "id": "waslive1234",
+                  "title": "Recorded Session",
+                  "live_status": "was_live",
+                  "uploader": "Chillhop",
+                  "duration": 1800
+                },
+                {
+                  "id": "waslive1234",
+                  "title": "Recorded Session Duplicate",
+                  "live_status": "was_live",
+                  "uploader": "Chillhop",
+                  "duration": 1800
+                }
+              ]
+            }
+            trailing diagnostic line
+        """.trimIndent()
+
+        val tracks = YtDlpParser.parseFlatPlaylistJson(noisyJson)
+        assertEquals(1, tracks.size)
+        assertEquals("waslive1234", tracks[0].id)
+        assertEquals("Recorded Session", tracks[0].title)
+    }
+
+    @Test
     fun `formatDuration and formatFileSize format accurately`() {
         assertEquals("0:00", YtDlpParser.formatDuration(0))
         assertEquals("3:05", YtDlpParser.formatDuration(185))

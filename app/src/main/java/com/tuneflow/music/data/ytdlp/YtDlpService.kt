@@ -17,6 +17,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 
 class YtDlpService(private val context: Context) {
 
@@ -26,28 +29,68 @@ class YtDlpService(private val context: Context) {
     )
 
     private val initMutex = Mutex()
+    private val binaryLock = ReentrantReadWriteLock()
     private val streamCache = ConcurrentHashMap<String, CachedStream>()
 
     private val _initState = MutableStateFlow<EngineInitState>(EngineInitState.Initializing)
     val initState: StateFlow<EngineInitState> = _initState.asStateFlow()
 
+    private val _lastDiagnostic = MutableStateFlow<String?>(null)
+    val lastDiagnostic: StateFlow<String?> = _lastDiagnostic.asStateFlow()
+
     @Volatile
     private var initialized = false
 
-    suspend fun ensureInitialized(): Result<Unit> = withContext(Dispatchers.IO) {
-        if (initialized) return@withContext Result.success(Unit)
+    @Volatile
+    private var ffmpegReady = false
+
+    private fun formatError(err: Throwable): String {
+        val parts = listOfNotNull(
+            err.message?.trim()?.takeIf { it.isNotEmpty() },
+            err.cause?.message?.trim()?.takeIf { it.isNotEmpty() }
+        ).distinct()
+        val combined = if (parts.isEmpty()) {
+            err::class.java.simpleName
+        } else {
+            parts.joinToString(" | ")
+        }
+        val truncated = combined.take(400)
+        _lastDiagnostic.value = truncated
+        return truncated
+    }
+
+    suspend fun ensureInitialized(forceRetry: Boolean = false): Result<Unit> = withContext(Dispatchers.IO) {
+        if (!forceRetry && initialized) return@withContext Result.success(Unit)
         initMutex.withLock {
+            if (forceRetry) {
+                initialized = false
+            }
             if (initialized) return@withContext Result.success(Unit)
             _initState.value = EngineInitState.Initializing
             return@withContext runCatching {
                 YoutubeDL.getInstance().init(context)
-                FFmpeg.getInstance().init(context)
+                val ffResult = runCatching { FFmpeg.getInstance().init(context) }
+                ffmpegReady = ffResult.isSuccess
+                ffResult.exceptionOrNull()?.let { ffErr ->
+                    _lastDiagnostic.value = "FFmpeg warning: ${formatError(ffErr)}"
+                }
                 initialized = true
-                val ver = runCatching { YoutubeDL.getInstance().version(context) }.getOrNull() ?: "Ready"
+                val ver = runCatching {
+                    YoutubeDL.getInstance().version(context)
+                }.getOrNull()?.takeIf { it.isNotBlank() } ?: "2025.11.12 (bawaan)"
                 _initState.value = EngineInitState.Ready(ver)
             }.onFailure { err ->
-                _initState.value = EngineInitState.Error(err.message ?: "Gagal memuat yt-dlp")
+                val msg = formatError(err)
+                _initState.value = EngineInitState.Error(msg)
             }
+        }
+    }
+
+    suspend fun autoUpdateIfBundled() = withContext(Dispatchers.IO) {
+        ensureInitialized().getOrElse { return@withContext }
+        val currentVersion = runCatching { YoutubeDL.getInstance().version(context) }.getOrNull()
+        if (currentVersion.isNullOrBlank()) {
+            runCatching { updateBinary("STABLE") }
         }
     }
 
@@ -65,10 +108,22 @@ class YtDlpService(private val context: Context) {
                     addOption("--flat-playlist")
                     addOption("--dump-single-json")
                     addOption("--no-warnings")
+                    addOption("--no-update")
+                    addOption("--ignore-errors")
                     addOption("--skip-download")
                 }
-                val response = YoutubeDL.getInstance().execute(request)
-                YtDlpParser.parseFlatPlaylistJson(response.out)
+                val response = binaryLock.read {
+                    YoutubeDL.getInstance().execute(request)
+                }
+                val tracks = YtDlpParser.parseFlatPlaylistJson(response.out)
+                if (tracks.isEmpty() && response.err.isNotBlank()) {
+                    val errText = response.err.trim().take(300)
+                    _lastDiagnostic.value = errText
+                    throw IllegalStateException(errText)
+                }
+                tracks
+            }.onFailure { err ->
+                formatError(err)
             }
         }
 
@@ -86,22 +141,48 @@ class YtDlpService(private val context: Context) {
 
         ensureInitialized().getOrElse { return@withContext Result.failure(it) }
         runCatching {
-            val request = YoutubeDLRequest(sourceUrl).apply {
-                addOption("-f", quality.formatSelector)
-                addOption("--get-url")
-                addOption("--no-playlist")
-                addOption("--no-warnings")
+            val primaryAttempt = runCatching {
+                executeGetUrl(sourceUrl, quality.formatSelector, extractorArgs = null)
             }
-            val response = YoutubeDL.getInstance().execute(request)
-            val resolvedUrl = response.out
-                .lineSequence()
-                .map { it.trim() }
-                .firstOrNull { it.startsWith("http://") || it.startsWith("https://") }
-                ?: error("Stream audio tidak ditemukan untuk URL ini")
+            val resolvedUrl = primaryAttempt.getOrNull() ?: executeGetUrl(
+                sourceUrl = sourceUrl,
+                formatSelector = "bestaudio/best",
+                extractorArgs = "youtube:player_client=android_vr,tv,web"
+            )
 
             streamCache[cacheKey] = CachedStream(resolvedUrl, System.currentTimeMillis())
             resolvedUrl
+        }.onFailure { err ->
+            formatError(err)
         }
+    }
+
+    private fun executeGetUrl(
+        sourceUrl: String,
+        formatSelector: String,
+        extractorArgs: String?
+    ): String {
+        val request = YoutubeDLRequest(sourceUrl).apply {
+            addOption("-f", formatSelector)
+            addOption("--get-url")
+            addOption("--no-playlist")
+            addOption("--no-warnings")
+            addOption("--no-update")
+            if (!extractorArgs.isNullOrBlank()) {
+                addOption("--extractor-args", extractorArgs)
+            }
+        }
+        val response = binaryLock.read {
+            YoutubeDL.getInstance().execute(request)
+        }
+        return response.out
+            .lineSequence()
+            .map { it.trim() }
+            .firstOrNull { it.startsWith("http://") || it.startsWith("https://") }
+            ?: error(
+                response.err.trim().takeIf { it.isNotEmpty() }?.take(300)
+                    ?: "Stream audio tidak ditemukan untuk URL ini"
+            )
     }
 
     suspend fun downloadAudio(
@@ -119,19 +200,38 @@ class YtDlpService(private val context: Context) {
             }
 
             val outputTemplate = File(downloadDir, "$safeId.%(ext)s").absolutePath
-            val request = YoutubeDLRequest(track.sourceUrl).apply {
-                addOption("-f", "bestaudio/best")
-                addOption("-x")
-                addOption("--audio-format", "m4a")
-                addOption("--embed-thumbnail")
-                addOption("--add-metadata")
-                addOption("--no-playlist")
-                addOption("--no-warnings")
-                addOption("-o", outputTemplate)
-            }
-
-            YoutubeDL.getInstance().execute(request, processId) { progress: Float, etaInSeconds: Long, _: String ->
-                onProgress(progress.coerceIn(0f, 100f) / 100f, etaInSeconds)
+            if (ffmpegReady) {
+                val primaryResult = runCatching {
+                    executeDownloadRequest(
+                        sourceUrl = track.sourceUrl,
+                        outputTemplate = outputTemplate,
+                        processId = processId,
+                        useFfmpegConvert = true,
+                        embedThumbnail = true,
+                        onProgress = onProgress
+                    )
+                }
+                val primaryErr = primaryResult.exceptionOrNull()
+                if (primaryErr != null) {
+                    if (primaryErr is YoutubeDL.CanceledException) throw primaryErr
+                    executeDownloadRequest(
+                        sourceUrl = track.sourceUrl,
+                        outputTemplate = outputTemplate,
+                        processId = processId,
+                        useFfmpegConvert = true,
+                        embedThumbnail = false,
+                        onProgress = onProgress
+                    )
+                }
+            } else {
+                executeDownloadRequest(
+                    sourceUrl = track.sourceUrl,
+                    outputTemplate = outputTemplate,
+                    processId = processId,
+                    useFfmpegConvert = false,
+                    embedThumbnail = false,
+                    onProgress = onProgress
+                )
             }
 
             if (!targetFile.exists() || targetFile.length() == 0L) {
@@ -141,6 +241,43 @@ class YtDlpService(private val context: Context) {
                 fallbackFile ?: error("File hasil download tidak ditemukan")
             } else {
                 targetFile
+            }
+        }.onFailure { err ->
+            if (err !is YoutubeDL.CanceledException) {
+                formatError(err)
+            }
+        }
+    }
+
+    private fun executeDownloadRequest(
+        sourceUrl: String,
+        outputTemplate: String,
+        processId: String,
+        useFfmpegConvert: Boolean,
+        embedThumbnail: Boolean,
+        onProgress: (Float, Long) -> Unit
+    ) {
+        val request = YoutubeDLRequest(sourceUrl).apply {
+            if (useFfmpegConvert) {
+                addOption("-f", "bestaudio/best")
+                addOption("-x")
+                addOption("--audio-format", "m4a")
+                if (embedThumbnail) {
+                    addOption("--embed-thumbnail")
+                }
+                addOption("--add-metadata")
+            } else {
+                addOption("-f", "bestaudio[ext=m4a]/bestaudio/best")
+            }
+            addOption("--no-playlist")
+            addOption("--no-warnings")
+            addOption("--no-update")
+            addOption("-o", outputTemplate)
+        }
+
+        binaryLock.read {
+            YoutubeDL.getInstance().execute(request, processId) { progress: Float, etaInSeconds: Long, _: String ->
+                onProgress(progress.coerceIn(0f, 100f) / 100f, etaInSeconds)
             }
         }
     }
@@ -159,19 +296,60 @@ class YtDlpService(private val context: Context) {
             } else {
                 UpdateChannel.STABLE
             }
-            val status = YoutubeDL.getInstance().updateYoutubeDL(context, channel)
-            val version = YoutubeDL.getInstance().version(context) ?: "Unknown"
+            val status = binaryLock.write {
+                YoutubeDL.getInstance().updateYoutubeDL(context, channel)
+            }
+            val version = YoutubeDL.getInstance().version(context)
+                ?.takeIf { it.isNotBlank() } ?: "2025.11.12 (bawaan)"
             _initState.value = EngineInitState.Ready(version)
-            when (status) {
+            val message = when (status) {
                 YoutubeDL.UpdateStatus.DONE -> "Berhasil diperbarui ke $version"
                 YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE -> "Sudah versi terbaru ($version)"
                 else -> "Status update: $version"
             }
+            _lastDiagnostic.value = message
+            message
+        }.onFailure { err ->
+            formatError(err)
+        }
+    }
+
+    suspend fun runSelfTest(): Result<String> = withContext(Dispatchers.IO) {
+        ensureInitialized(forceRetry = !initialized).getOrElse {
+            return@withContext Result.failure(it)
+        }
+        runCatching {
+            val startMs = System.currentTimeMillis()
+            val request = YoutubeDLRequest("ytsearch1:lofi").apply {
+                addOption("--no-update")
+                addOption("--flat-playlist")
+                addOption("--dump-single-json")
+                addOption("--no-warnings")
+                addOption("--skip-download")
+            }
+            val response = binaryLock.read {
+                YoutubeDL.getInstance().execute(request)
+            }
+            val elapsedMs = System.currentTimeMillis() - startMs
+            val tracks = YtDlpParser.parseFlatPlaylistJson(response.out)
+            if (tracks.isEmpty()) {
+                val errDetail = response.err.trim().takeIf { it.isNotEmpty() }?.take(300)
+                    ?: "Hasil pencarian kosong"
+                error(errDetail)
+            }
+            val ver = YoutubeDL.getInstance().version(context)
+                ?.takeIf { it.isNotBlank() } ?: "2025.11.12 (bawaan)"
+            val summary = "OK • versi $ver • ${elapsedMs}ms • ditemukan: ${tracks.first().title}"
+            _lastDiagnostic.value = summary
+            summary
+        }.onFailure { err ->
+            formatError(err)
         }
     }
 
     suspend fun getVersion(): String = withContext(Dispatchers.IO) {
-        runCatching { YoutubeDL.getInstance().version(context) }.getOrNull() ?: "-"
+        runCatching { YoutubeDL.getInstance().version(context) }
+            .getOrNull()?.takeIf { it.isNotBlank() } ?: "2025.11.12 (bawaan)"
     }
 
     fun clearStreamCache() {

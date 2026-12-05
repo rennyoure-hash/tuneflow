@@ -18,7 +18,10 @@ class TuneFlowApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         appScope.launch {
-            container.ytDlpService.ensureInitialized()
+            val initResult = container.ytDlpService.ensureInitialized()
+            if (initResult.isSuccess) {
+                container.ytDlpService.autoUpdateIfBundled()
+            }
         }
     }
 }

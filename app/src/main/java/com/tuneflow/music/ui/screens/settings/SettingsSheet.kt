@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tuneflow.music.data.ytdlp.YtDlpParser
@@ -53,10 +54,15 @@ fun SettingsSheet(
     updateChannel: String,
     isUpdatingYtDlp: Boolean,
     updateStatus: String?,
+    isTestingYtDlp: Boolean,
+    testResult: String?,
+    lastDiagnostic: String?,
     downloadedBytes: Long,
     onSelectQuality: (AudioQuality) -> Unit,
     onSelectChannel: (String) -> Unit,
     onUpdateYtDlp: () -> Unit,
+    onRetryInit: () -> Unit,
+    onTestYtDlp: () -> Unit,
     onClearStreamCache: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -106,6 +112,15 @@ fun SettingsSheet(
                     style = MaterialTheme.typography.bodyMedium
                 )
 
+                if (engineState is EngineInitState.Error) {
+                    OutlinedButton(
+                        onClick = onRetryInit,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Coba Muat Ulang Engine", color = SpotifyWhite)
+                    }
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("STABLE", "NIGHTLY").forEach { channel ->
                         val selected = updateChannel.equals(channel, ignoreCase = true)
@@ -154,6 +169,51 @@ fun SettingsSheet(
                         text = updateStatus,
                         style = MaterialTheme.typography.labelMedium.copy(color = SpotifyGreen)
                     )
+                }
+
+                OutlinedButton(
+                    onClick = onTestYtDlp,
+                    enabled = !isTestingYtDlp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (isTestingYtDlp) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            color = SpotifyGreen,
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Menguji yt-dlp...", color = SpotifyWhite)
+                    } else {
+                        Text("Tes Engine yt-dlp", color = SpotifyWhite)
+                    }
+                }
+
+                if (!testResult.isNullOrBlank()) {
+                    Text(
+                        text = testResult,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = if (testResult.startsWith("OK")) SpotifyGreen else SpotifyWhite
+                        )
+                    )
+                }
+
+                if (!lastDiagnostic.isNullOrBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(SpotifyBlack)
+                            .padding(10.dp)
+                    ) {
+                        Text(
+                            text = "Log terakhir:\n$lastDiagnostic",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = SpotifyGray,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        )
+                    }
                 }
             }
 

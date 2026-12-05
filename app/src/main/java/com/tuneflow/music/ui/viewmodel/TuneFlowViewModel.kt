@@ -44,7 +44,9 @@ class TuneFlowViewModel(
 
     val playbackState: StateFlow<PlaybackUiState> = playerController.state
     val downloadStates: StateFlow<Map<String, DownloadState>> = downloadManager.downloadStates
+    val downloadEvents = downloadManager.downloadEvents
     val engineInitState: StateFlow<EngineInitState> = ytDlpService.initState
+    val lastDiagnostic: StateFlow<String?> = ytDlpService.lastDiagnostic
 
     val recentTracks: StateFlow<List<Track>> = repository.recentTracks
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -76,6 +78,12 @@ class TuneFlowViewModel(
     private val _isUpdatingYtDlp = MutableStateFlow(false)
     val isUpdatingYtDlp: StateFlow<Boolean> = _isUpdatingYtDlp.asStateFlow()
 
+    private val _isTestingYtDlp = MutableStateFlow(false)
+    val isTestingYtDlp: StateFlow<Boolean> = _isTestingYtDlp.asStateFlow()
+
+    private val _ytDlpTestResult = MutableStateFlow<String?>(null)
+    val ytDlpTestResult: StateFlow<String?> = _ytDlpTestResult.asStateFlow()
+
     private var searchJob: Job? = null
 
     fun observePlaylist(playlistId: Long) = repository.observePlaylist(playlistId)
@@ -98,11 +106,12 @@ class TuneFlowViewModel(
             }
             val result = repository.searchTracks(targetQuery)
             result.onSuccess { tracks ->
+                val uniqueTracks = tracks.distinctBy { it.id }
                 _searchState.update {
                     it.copy(
                         isSearching = false,
-                        results = tracks,
-                        error = if (tracks.isEmpty()) "Tidak ada lagu ditemukan untuk \"$targetQuery\"" else null
+                        results = uniqueTracks,
+                        error = if (uniqueTracks.isEmpty()) "Tidak ada lagu ditemukan untuk \"$targetQuery\"" else null
                     )
                 }
             }.onFailure { err ->
@@ -234,6 +243,27 @@ class TuneFlowViewModel(
     fun clearStreamCache() {
         ytDlpService.clearStreamCache()
         _ytDlpUpdateStatus.value = "Cache stream dibersihkan"
+    }
+
+    fun retryInitEngine() {
+        viewModelScope.launch(Dispatchers.IO) {
+            ytDlpService.ensureInitialized(forceRetry = true)
+        }
+    }
+
+    fun testYtDlp() {
+        if (_isTestingYtDlp.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _isTestingYtDlp.value = true
+            _ytDlpTestResult.value = "Menjalankan tes pencarian yt-dlp..."
+            val result = ytDlpService.runSelfTest()
+            result.onSuccess { msg ->
+                _ytDlpTestResult.value = msg
+            }.onFailure { err ->
+                _ytDlpTestResult.value = "Tes gagal: ${err.message ?: "Error tidak diketahui"}"
+            }
+            _isTestingYtDlp.value = false
+        }
     }
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {

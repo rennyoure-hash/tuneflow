@@ -29,20 +29,31 @@ object YtDlpParser {
     }
 
     fun parseFlatPlaylistJson(jsonString: String): List<Track> {
-        val trimmed = jsonString.trim()
-        if (trimmed.isEmpty()) return emptyList()
+        return runCatching { parseFlatPlaylistJsonOrThrow(jsonString) }
+            .getOrElse { emptyList() }
+    }
 
-        return runCatching {
-            val root = json.parseToJsonElement(trimmed).jsonObject
-            val entriesElement = root["entries"]
-            if (entriesElement is JsonArray) {
-                entriesElement.mapNotNull { element ->
-                    (element as? JsonObject)?.let(::parseTrackObject)
+    fun parseFlatPlaylistJsonOrThrow(jsonString: String): List<Track> {
+        val trimmed = jsonString.trim()
+        val start = trimmed.indexOf('{')
+        val end = trimmed.lastIndexOf('}')
+        if (start < 0 || end <= start) return emptyList()
+
+        val jsonSlice = trimmed.substring(start, end + 1)
+        val root = json.parseToJsonElement(jsonSlice).jsonObject
+        val entriesElement = root["entries"]
+        return if (entriesElement is JsonArray) {
+            entriesElement.mapNotNull { element ->
+                val obj = element as? JsonObject ?: return@mapNotNull null
+                val liveStatus = obj.stringOrNull("live_status")
+                if (liveStatus == "is_live" || liveStatus == "is_upcoming") {
+                    return@mapNotNull null
                 }
-            } else {
-                listOfNotNull(parseTrackObject(root))
-            }
-        }.getOrElse { emptyList() }
+                parseTrackObject(obj)
+            }.distinctBy { it.id }
+        } else {
+            listOfNotNull(parseTrackObject(root))
+        }
     }
 
     private fun parseTrackObject(obj: JsonObject): Track? {

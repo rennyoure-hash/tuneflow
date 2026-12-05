@@ -10,8 +10,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -28,6 +31,9 @@ class DownloadManager(
 
     private val _downloadStates = MutableStateFlow<Map<String, DownloadState>>(emptyMap())
     val downloadStates: StateFlow<Map<String, DownloadState>> = _downloadStates.asStateFlow()
+
+    private val _downloadEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val downloadEvents: SharedFlow<String> = _downloadEvents.asSharedFlow()
 
     fun startDownload(track: Track) {
         if (activeJobs.containsKey(track.id)) return
@@ -52,10 +58,13 @@ class DownloadManager(
                 _downloadStates.update {
                     it + (track.id to DownloadState.Completed(file.absolutePath))
                 }
+                _downloadEvents.tryEmit("Tersimpan offline: ${track.title}")
             }.onFailure { err ->
+                val msg = err.message ?: "Error tidak diketahui"
                 _downloadStates.update {
-                    it + (track.id to DownloadState.Failed(err.message ?: "Download gagal"))
+                    it + (track.id to DownloadState.Failed(msg))
                 }
+                _downloadEvents.tryEmit("Download gagal (${track.title}): $msg")
             }
             activeJobs.remove(track.id)
         }

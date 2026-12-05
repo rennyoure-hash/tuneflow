@@ -146,6 +146,20 @@ fun SearchScreen(
 
             if (searchState.query.isNotEmpty()) {
                 IconButton(
+                    onClick = {
+                        keyboardController?.hide()
+                        onSubmitSearch(null)
+                    },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Search,
+                        contentDescription = "Cari",
+                        tint = SpotifyGreen,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                IconButton(
                     onClick = { onQueryChange("") },
                     modifier = Modifier.size(32.dp)
                 ) {

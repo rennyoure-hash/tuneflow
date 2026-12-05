@@ -98,6 +98,9 @@ fun TuneFlowRoot(
     val updateChannel by viewModel.updateChannel.collectAsStateWithLifecycle()
     val isUpdatingYtDlp by viewModel.isUpdatingYtDlp.collectAsStateWithLifecycle()
     val ytDlpUpdateStatus by viewModel.ytDlpUpdateStatus.collectAsStateWithLifecycle()
+    val isTestingYtDlp by viewModel.isTestingYtDlp.collectAsStateWithLifecycle()
+    val ytDlpTestResult by viewModel.ytDlpTestResult.collectAsStateWithLifecycle()
+    val lastDiagnostic by viewModel.lastDiagnostic.collectAsStateWithLifecycle()
 
     var currentTab by remember { mutableStateOf(MainTab.HOME) }
     var detailRoute by remember { mutableStateOf<DetailRoute?>(null) }
@@ -125,6 +128,12 @@ fun TuneFlowRoot(
         if (!err.isNullOrBlank()) {
             snackbarHostState.showSnackbar(err)
             viewModel.clearPlaybackError()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.downloadEvents.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
         }
     }
 
@@ -437,10 +446,15 @@ fun TuneFlowRoot(
             updateChannel = updateChannel,
             isUpdatingYtDlp = isUpdatingYtDlp,
             updateStatus = ytDlpUpdateStatus,
+            isTestingYtDlp = isTestingYtDlp,
+            testResult = ytDlpTestResult,
+            lastDiagnostic = lastDiagnostic,
             downloadedBytes = viewModel.getDownloadedStorageBytes(),
             onSelectQuality = { viewModel.setAudioQuality(it) },
             onSelectChannel = { viewModel.setUpdateChannel(it) },
             onUpdateYtDlp = { viewModel.updateYtDlp() },
+            onRetryInit = { viewModel.retryInitEngine() },
+            onTestYtDlp = { viewModel.testYtDlp() },
             onClearStreamCache = { viewModel.clearStreamCache() },
             onDismiss = { showSettingsSheet = false }
         )
