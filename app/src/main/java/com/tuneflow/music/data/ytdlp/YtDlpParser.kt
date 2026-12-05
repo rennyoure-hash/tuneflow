@@ -1,0 +1,152 @@
+package com.tuneflow.music.data.ytdlp
+
+import com.tuneflow.music.model.Track
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import kotlin.math.roundToLong
+
+object YtDlpParser {
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
+
+    private val youtubeIdRegex = Regex("^[a-zA-Z0-9_-]{11}$")
+
+    fun isDirectUrl(input: String): Boolean {
+        val trimmed = input.trim()
+        return trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true)
+    }
+
+    fun parseFlatPlaylistJson(jsonString: String): List<Track> {
+        val trimmed = jsonString.trim()
+        if (trimmed.isEmpty()) return emptyList()
+
+        return runCatching {
+            val root = json.parseToJsonElement(trimmed).jsonObject
+            val entriesElement = root["entries"]
+            if (entriesElement is JsonArray) {
+                entriesElement.mapNotNull { element ->
+                    (element as? JsonObject)?.let(::parseTrackObject)
+                }
+            } else {
+                listOfNotNull(parseTrackObject(root))
+            }
+        }.getOrElse { emptyList() }
+    }
+
+    private fun parseTrackObject(obj: JsonObject): Track? {
+        val title = obj.stringOrNull("title")?.takeIf { it.isNotBlank() } ?: return null
+        if (title == "[Deleted video]" || title == "[Private video]") return null
+
+        val rawUrl = obj.stringOrNull("webpage_url")
+            ?: obj.stringOrNull("url")
+            ?: obj.stringOrNull("original_url")
+        val rawId = obj.stringOrNull("id")
+            ?: rawUrl?.hashCode()?.toString()
+            ?: return null
+
+        val sourceUrl = buildSourceUrl(rawId = rawId, rawUrl = rawUrl)
+        val artist = obj.stringOrNull("artist")
+            ?: obj.stringOrNull("uploader")
+            ?: obj.stringOrNull("channel")
+            ?: obj.stringOrNull("creator")
+            ?: "Unknown Artist"
+
+        val durationSeconds = obj.durationSecondsOrZero()
+        val thumbnailUrl = extractBestThumbnail(obj, rawId)
+
+        return Track(
+            id = rawId,
+            title = title,
+            artist = artist,
+            thumbnailUrl = thumbnailUrl,
+            sourceUrl = sourceUrl,
+            durationSeconds = durationSeconds
+        )
+    }
+
+    private fun buildSourceUrl(rawId: String, rawUrl: String?): String {
+        if (!rawUrl.isNullOrBlank()) {
+            if (rawUrl.startsWith("http://", ignoreCase = true) ||
+                rawUrl.startsWith("https://", ignoreCase = true)
+            ) {
+                return rawUrl
+            }
+        }
+        return if (youtubeIdRegex.matches(rawId)) {
+            "https://www.youtube.com/watch?v=$rawId"
+        } else {
+            rawUrl ?: rawId
+        }
+    }
+
+    private fun extractBestThumbnail(obj: JsonObject, rawId: String): String {
+        val direct = obj.stringOrNull("thumbnail")
+        if (!direct.isNullOrBlank() && direct.startsWith("http")) {
+            return direct
+        }
+        val thumbnails = obj["thumbnails"] as? JsonArray
+        if (thumbnails != null && thumbnails.isNotEmpty()) {
+            val best = thumbnails.mapNotNull { it as? JsonObject }
+                .lastOrNull { !it.stringOrNull("url").isNullOrBlank() }
+                ?.stringOrNull("url")
+            if (!best.isNullOrBlank()) return best
+        }
+        return if (youtubeIdRegex.matches(rawId)) {
+            "https://i.ytimg.com/vi/$rawId/hqdefault.jpg"
+        } else {
+            ""
+        }
+    }
+
+    private fun JsonObject.stringOrNull(key: String): String? {
+        val primitive = this[key] as? JsonPrimitive ?: return null
+        return primitive.contentOrNull?.takeIf { it.isNotBlank() && it != "null" }
+    }
+
+    private fun JsonObject.durationSecondsOrZero(): Long {
+        val primitive = this["duration"]?.jsonPrimitive ?: return 0L
+        return primitive.longOrNull
+            ?: primitive.doubleOrNull?.roundToLong()
+            ?: 0L
+    }
+
+    fun formatDuration(seconds: Long): String {
+        if (seconds <= 0L) return "0:00"
+        val hrs = seconds / 3600
+        val mins = (seconds % 3600) / 60
+        val secs = seconds % 60
+        return if (hrs > 0) {
+            "%d:%02d:%02d".format(hrs, mins, secs)
+        } else {
+            "%d:%02d".format(mins, secs)
+        }
+    }
+
+    fun formatMillis(millis: Long): String {
+        return formatDuration((millis / 1000L).coerceAtLeast(0L))
+    }
+
+    fun formatFileSize(bytes: Long): String {
+        if (bytes <= 0L) return "0 MB"
+        val kb = bytes / 1024.0
+        val mb = kb / 1024.0
+        val gb = mb / 1024.0
+        return when {
+            gb >= 1.0 -> "%.2f GB".format(gb)
+            mb >= 1.0 -> "%.1f MB".format(mb)
+            else -> "%.0f KB".format(kb.coerceAtLeast(1.0))
+        }
+    }
+}
