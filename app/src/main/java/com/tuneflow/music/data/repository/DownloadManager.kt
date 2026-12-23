@@ -92,7 +92,10 @@ class DownloadManager(
             }
         }
 
-        activeJobs[track.id] = job
+        if (activeJobs.putIfAbsent(track.id, job) != null) {
+            job.cancel()
+            return
+        }
         job.start()
     }
 
