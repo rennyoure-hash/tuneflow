@@ -198,13 +198,13 @@ fun TuneFlowRoot(
                                 Icon(
                                     imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                                     contentDescription = tab.label,
-                                    tint = if (selected) SpotifyWhite else SpotifyGray,
+                                    tint = if (selected) SpotifyGreenBright else SpotifyGray,
                                     modifier = Modifier.size(24.dp)
                                 )
                                 Text(
                                     text = tab.label,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        color = if (selected) SpotifyWhite else SpotifyGray,
+                                        color = if (selected) SpotifyGreenBright else SpotifyGray,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                     )
                                 )
