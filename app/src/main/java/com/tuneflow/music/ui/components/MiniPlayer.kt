@@ -81,7 +81,7 @@ fun MiniPlayer(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(cardColor)
             .pointerInput(track.id) {
                 detectHorizontalDragGestures(
