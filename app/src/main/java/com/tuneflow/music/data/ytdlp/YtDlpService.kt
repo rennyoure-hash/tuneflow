@@ -89,9 +89,16 @@ class YtDlpService(private val context: Context) {
 
     suspend fun autoUpdateIfBundled() = withContext(Dispatchers.IO) {
         ensureInitialized().getOrElse { return@withContext }
-        val currentVersion = runCatching { YoutubeDL.getInstance().version(context) }.getOrNull()
-        if (currentVersion.isNullOrBlank()) {
-            runCatching { updateBinary("STABLE") }
+        val prefs = context.getSharedPreferences("tuneflow_engine", Context.MODE_PRIVATE)
+        val lastCheck = prefs.getLong("yt_dlp_last_update_check", 0L)
+        val now = System.currentTimeMillis()
+        if (now - lastCheck < AUTO_UPDATE_CHECK_INTERVAL_MS) return@withContext
+
+        prefs.edit().putLong("yt_dlp_last_update_check", now).apply()
+        val result = updateBinary("STABLE")
+        if (result.isFailure) {
+            // Retry at the next app launch if the update could not be checked.
+            prefs.edit().putLong("yt_dlp_last_update_check", 0L).apply()
         }
     }
 
@@ -380,5 +387,6 @@ class YtDlpService(private val context: Context) {
 
     companion object {
         private const val STREAM_CACHE_TTL_MS = 3L * 60L * 60L * 1000L
+        private const val AUTO_UPDATE_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
     }
 }
