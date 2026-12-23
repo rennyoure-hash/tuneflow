@@ -52,6 +52,7 @@ import com.tuneflow.music.ui.components.MiniPlayer
 import com.tuneflow.music.ui.components.NowPlayingSheet
 import com.tuneflow.music.ui.components.QueueSheet
 import com.tuneflow.music.ui.components.TrackOptionsSheet
+import com.tuneflow.music.ui.theme.SpotifyGreenBright
 import com.tuneflow.music.ui.screens.home.HomeScreen
 import com.tuneflow.music.ui.screens.library.CollectionMode
 import com.tuneflow.music.ui.screens.library.LibraryScreen
