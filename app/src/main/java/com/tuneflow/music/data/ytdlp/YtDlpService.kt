@@ -8,6 +8,7 @@ import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDL.UpdateChannel
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -213,7 +214,13 @@ class YtDlpService(private val context: Context) {
                 }
                 val primaryErr = primaryResult.exceptionOrNull()
                 if (primaryErr != null) {
-                    if (primaryErr is YoutubeDL.CanceledException) throw primaryErr
+                    if (primaryErr is CancellationException || primaryErr is YoutubeDL.CanceledException) {
+                        throw primaryErr
+                    }
+                    // Remove incomplete output from the first attempt before retrying.
+                    downloadDir.listFiles()
+                        ?.filter { it.nameWithoutExtension == safeId }
+                        ?.forEach { it.delete() }
                     executeDownloadRequest(
                         sourceUrl = track.sourceUrl,
                         outputTemplate = outputTemplate,
@@ -243,6 +250,15 @@ class YtDlpService(private val context: Context) {
                 targetFile
             }
         }.onFailure { err ->
+            if (err is CancellationException) {
+                // A cancelled process must not leave a partial file that looks
+                // like a completed offline download on the next attempt.
+                val safeId = track.id.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                File(context.filesDir, "downloads").listFiles()
+                    ?.filter { it.nameWithoutExtension == safeId }
+                    ?.forEach { it.delete() }
+                throw err
+            }
             if (err !is YoutubeDL.CanceledException) {
                 formatError(err)
             }
