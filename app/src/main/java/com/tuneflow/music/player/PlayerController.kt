@@ -14,6 +14,7 @@ import com.tuneflow.music.data.repository.MusicRepository
 import com.tuneflow.music.model.RepeatMode
 import com.tuneflow.music.model.SleepTimerOption
 import com.tuneflow.music.model.Track
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class PlaybackUiState(
     val currentTrack: Track? = null,
@@ -53,10 +55,13 @@ class PlayerController(
     val state: StateFlow<PlaybackUiState> = _state.asStateFlow()
 
     private var mediaController: MediaController? = null
+    private val controllerReady = CompletableDeferred<MediaController>()
     private var playJob: Job? = null
     private var preloadJob: Job? = null
     private var progressJob: Job? = null
     private var sleepTimerJob: Job? = null
+    private var streamRetryTrackId: String? = null
+    private var streamRetryCount = 0
 
     init {
         connectController()
@@ -70,7 +75,10 @@ class PlayerController(
                 runCatching { future.get() }.onSuccess { controller ->
                     mediaController = controller
                     controller.addListener(playerListener)
+                    controllerReady.complete(controller)
                     startProgressTicker()
+                }.onFailure { error ->
+                    controllerReady.completeExceptionally(error)
                 }
             },
             ContextCompat.getMainExecutor(context)
@@ -98,13 +106,18 @@ class PlayerController(
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            _state.update {
-                it.copy(
-                    isPlaying = false,
-                    isBuffering = false,
-                    isResolvingStream = false,
-                    playbackError = "Gagal memutar lagu: ${error.localizedMessage ?: "Error stream"}"
-                )
+            val track = _state.value.currentTrack
+            if (track != null && (streamRetryTrackId != track.id || streamRetryCount == 0)) {
+                retryCurrentStream(track, error)
+            } else {
+                _state.update {
+                    it.copy(
+                        isPlaying = false,
+                        isBuffering = false,
+                        isResolvingStream = false,
+                        playbackError = "Gagal memutar lagu: ${error.localizedMessage ?: "Error stream"}"
+                    )
+                }
             }
         }
     }
@@ -170,6 +183,10 @@ class PlayerController(
 
     private fun loadAndPlayIndex(index: Int) {
         val track = _state.value.queue.getOrNull(index) ?: return
+        if (streamRetryTrackId != track.id) {
+            streamRetryTrackId = track.id
+            streamRetryCount = 0
+        }
         playJob?.cancel()
         preloadJob?.cancel()
 
@@ -184,13 +201,15 @@ class PlayerController(
 
             val uriResult = repository.resolvePlayableUri(track)
             uriResult.onSuccess { uri ->
-                val controller = mediaController
+                val controller = mediaController ?: withTimeoutOrNull(15_000L) {
+                    runCatching { controllerReady.await() }.getOrNull()
+                }
                 if (controller == null) {
                     _state.update {
                         it.copy(
                             isResolvingStream = false,
                             isBuffering = false,
-                            playbackError = "Pemutar belum siap, silakan coba lagi"
+                            playbackError = "Koneksi pemutar gagal. Coba buka ulang aplikasi."
                         )
                     }
                     return@onSuccess
@@ -224,6 +243,77 @@ class PlayerController(
                         isBuffering = false,
                         isPlaying = false,
                         playbackError = err.message ?: "Gagal mengambil stream audio"
+                    )
+                }
+            }
+        }
+    }
+
+
+    private fun retryCurrentStream(track: Track, originalError: PlaybackException) {
+        if (streamRetryTrackId != track.id) {
+            streamRetryTrackId = track.id
+            streamRetryCount = 0
+        }
+        if (streamRetryCount >= 1) {
+            _state.update {
+                it.copy(
+                    isPlaying = false,
+                    isBuffering = false,
+                    isResolvingStream = false,
+                    playbackError = "Gagal memutar lagu: ${originalError.localizedMessage ?: "Error stream"}"
+                )
+            }
+            return
+        }
+
+        streamRetryCount += 1
+        playJob?.cancel()
+        playJob = scope.launch {
+            _state.update {
+                it.copy(
+                    isPlaying = false,
+                    isBuffering = true,
+                    isResolvingStream = true,
+                    playbackError = null
+                )
+            }
+            val refreshed = repository.resolvePlayableUri(track, forceRefresh = true)
+            refreshed.onSuccess { uri ->
+                val controller = mediaController
+                if (controller == null) {
+                    _state.update {
+                        it.copy(
+                            isBuffering = false,
+                            isResolvingStream = false,
+                            playbackError = "Pemutar belum siap, silakan coba lagi"
+                        )
+                    }
+                    return@onSuccess
+                }
+                val metadata = MediaMetadata.Builder()
+                    .setTitle(track.title)
+                    .setArtist(track.artist)
+                    .setArtworkUri(
+                        track.thumbnailUrl.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
+                    )
+                    .build()
+                val item = MediaItem.Builder()
+                    .setMediaId(track.id)
+                    .setUri(uri)
+                    .setMediaMetadata(metadata)
+                    .build()
+                controller.setMediaItem(item)
+                controller.prepare()
+                controller.play()
+                _state.update { it.copy(isResolvingStream = false, playbackError = null) }
+            }.onFailure { err ->
+                _state.update {
+                    it.copy(
+                        isPlaying = false,
+                        isBuffering = false,
+                        isResolvingStream = false,
+                        playbackError = err.message ?: "Gagal memperbarui URL stream"
                     )
                 }
             }

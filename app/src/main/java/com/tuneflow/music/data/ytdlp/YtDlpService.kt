@@ -89,9 +89,16 @@ class YtDlpService(private val context: Context) {
 
     suspend fun autoUpdateIfBundled() = withContext(Dispatchers.IO) {
         ensureInitialized().getOrElse { return@withContext }
-        val currentVersion = runCatching { YoutubeDL.getInstance().version(context) }.getOrNull()
-        if (currentVersion.isNullOrBlank()) {
-            runCatching { updateBinary("STABLE") }
+        val prefs = context.getSharedPreferences("tuneflow_engine", Context.MODE_PRIVATE)
+        val lastCheck = prefs.getLong("yt_dlp_last_update_check", 0L)
+        val now = System.currentTimeMillis()
+        if (now - lastCheck < AUTO_UPDATE_CHECK_INTERVAL_MS) return@withContext
+
+        prefs.edit().putLong("yt_dlp_last_update_check", now).apply()
+        val result = updateBinary("STABLE")
+        if (result.isFailure) {
+            // Retry at the next app launch if the update could not be checked.
+            prefs.edit().putLong("yt_dlp_last_update_check", 0L).apply()
         }
     }
 
@@ -130,10 +137,12 @@ class YtDlpService(private val context: Context) {
 
     suspend fun resolveAudioStreamUrl(
         sourceUrl: String,
-        quality: AudioQuality
+        quality: AudioQuality,
+        forceRefresh: Boolean = false
     ): Result<String> = withContext(Dispatchers.IO) {
         val cacheKey = "${sourceUrl}|${quality.name}"
         val now = System.currentTimeMillis()
+        if (forceRefresh) streamCache.remove(cacheKey)
         streamCache[cacheKey]?.let { cached ->
             if (now - cached.cachedAtMs < STREAM_CACHE_TTL_MS) {
                 return@withContext Result.success(cached.url)
@@ -368,11 +377,16 @@ class YtDlpService(private val context: Context) {
             .getOrNull()?.takeIf { it.isNotBlank() } ?: "2025.11.12 (bawaan)"
     }
 
+    fun invalidateStreamCache(sourceUrl: String, quality: AudioQuality) {
+        streamCache.remove("${sourceUrl}|${quality.name}")
+    }
+
     fun clearStreamCache() {
         streamCache.clear()
     }
 
     companion object {
         private const val STREAM_CACHE_TTL_MS = 3L * 60L * 60L * 1000L
+        private const val AUTO_UPDATE_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
     }
 }
