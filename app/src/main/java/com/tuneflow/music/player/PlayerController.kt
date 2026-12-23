@@ -14,6 +14,7 @@ import com.tuneflow.music.data.repository.MusicRepository
 import com.tuneflow.music.model.RepeatMode
 import com.tuneflow.music.model.SleepTimerOption
 import com.tuneflow.music.model.Track
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class PlaybackUiState(
     val currentTrack: Track? = null,
@@ -53,6 +55,7 @@ class PlayerController(
     val state: StateFlow<PlaybackUiState> = _state.asStateFlow()
 
     private var mediaController: MediaController? = null
+    private val controllerReady = CompletableDeferred<MediaController>()
     private var playJob: Job? = null
     private var preloadJob: Job? = null
     private var progressJob: Job? = null
@@ -72,7 +75,10 @@ class PlayerController(
                 runCatching { future.get() }.onSuccess { controller ->
                     mediaController = controller
                     controller.addListener(playerListener)
+                    controllerReady.complete(controller)
                     startProgressTicker()
+                }.onFailure { error ->
+                    controllerReady.completeExceptionally(error)
                 }
             },
             ContextCompat.getMainExecutor(context)
@@ -195,13 +201,15 @@ class PlayerController(
 
             val uriResult = repository.resolvePlayableUri(track)
             uriResult.onSuccess { uri ->
-                val controller = mediaController
+                val controller = mediaController ?: withTimeoutOrNull(15_000L) {
+                    runCatching { controllerReady.await() }.getOrNull()
+                }
                 if (controller == null) {
                     _state.update {
                         it.copy(
                             isResolvingStream = false,
                             isBuffering = false,
-                            playbackError = "Pemutar belum siap, silakan coba lagi"
+                            playbackError = "Koneksi pemutar gagal. Coba buka ulang aplikasi."
                         )
                     }
                     return@onSuccess
