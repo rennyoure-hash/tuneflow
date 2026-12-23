@@ -368,6 +368,10 @@ class YtDlpService(private val context: Context) {
             .getOrNull()?.takeIf { it.isNotBlank() } ?: "2025.11.12 (bawaan)"
     }
 
+    fun invalidateStreamCache(sourceUrl: String, quality: AudioQuality) {
+        streamCache.remove("${sourceUrl}|${quality.name}")
+    }
+
     fun clearStreamCache() {
         streamCache.clear()
     }
