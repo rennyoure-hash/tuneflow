@@ -92,21 +92,21 @@ fun SearchScreen(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
         )
 
-        // Spotify-style white high-contrast search bar
+        // Midnight Audio search field
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .height(48.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(SpotifyWhite)
+                .clip(RoundedCornerShape(18.dp))
+                .background(SpotifyElevated)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = Icons.Filled.Search,
                 contentDescription = null,
-                tint = Color(0xFF121212),
+                tint = SpotifyWhite,
                 modifier = Modifier.size(22.dp)
             )
             Spacer(modifier = Modifier.width(10.dp))
@@ -119,7 +119,7 @@ fun SearchScreen(
                     Text(
                         text = "Judul lagu, artis, atau tempel URL",
                         style = MaterialTheme.typography.bodyLarge.copy(
-                            color = Color(0xFF555555)
+                            color = SpotifyGray
                         ),
                         maxLines = 1
                     )
@@ -207,7 +207,7 @@ fun SearchScreen(
                         containerColor = SpotifyGreen,
                         contentColor = SpotifyBlack
                     ),
-                    shape = RoundedCornerShape(20.dp)
+                    shape = RoundedCornerShape(24.dp)
                 ) {
                     Text("Ambil Audio dari Link", fontWeight = FontWeight.Bold)
                 }

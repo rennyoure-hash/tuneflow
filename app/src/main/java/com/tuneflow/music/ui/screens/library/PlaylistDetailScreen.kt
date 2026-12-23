@@ -122,7 +122,7 @@ fun PlaylistDetailScreen(
                                     listOf(Color(0xFF450AF5), Color(0xFFC4EFD9))
                                 )
                                 CollectionMode.DOWNLOADS -> Brush.linearGradient(
-                                    listOf(Color(0xFF006450), Color(0xFF1DB954))
+                                    listOf(Color(0xFF006450), Color(0xFF8B3DFF))
                                 )
                                 CollectionMode.CUSTOM -> Brush.linearGradient(
                                     listOf(SpotifyElevated, SpotifyElevated)

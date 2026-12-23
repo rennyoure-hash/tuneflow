@@ -4,15 +4,15 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Custom TuneFlow T / Play monogram -->
     <path
-        android:fillColor="#1DB954"
-        android:pathData="M54,24C37.43,24 24,37.43 24,54C24,70.57 37.43,84 54,84C70.57,84 84,70.57 84,54C84,37.43 70.57,24 54,24Z" />
+        android:fillColor="#B78AFF"
+        android:pathData="M22,27C22,23.7 24.7,21 28,21H80C83.3,21 86,23.7 86,27V32C86,35.3 83.3,38 80,38H62V77C62,82.5 57.5,87 52,87C46.5,87 42,82.5 42,77V38H28C24.7,38 22,35.3 22,32V27Z" />
     <path
-        android:fillColor="#121212"
-        android:pathData="M45,40L69,54L45,68V40Z" />
+        android:fillColor="#8B3DFF"
+        android:pathData="M57,44L78,56L57,68V44Z" />
     <path
-        android:pathData="M34,46C34,46 37,43 40,43"
-        android:strokeWidth="2.8"
-        android:strokeColor="#121212"
-        android:strokeLineCap="round" />
+        android:fillColor="#F8F6FF"
+        android:pathData="M31,21H77C80.3,21 83,23.7 83,27V29H31C27.7,29 25,26.3 25,23V21Z"
+        android:fillAlpha="0.45" />
 </vector>

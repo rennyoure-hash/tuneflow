@@ -82,7 +82,7 @@ fun HomeScreen(
     var selectedFilter by remember { mutableStateOf(HomeFilter.ALL) }
     val headerAccent = rememberDominantColor(
         imageUrl = recentTracks.firstOrNull()?.thumbnailUrl ?: currentTrack?.thumbnailUrl,
-        fallback = Color(0xFF1A4329)
+        fallback = Color(0xFF32165F)
     )
 
     val quickPickSource = when (selectedFilter) {
@@ -150,7 +150,7 @@ fun HomeScreen(
                             val selected = selectedFilter == filter
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(20.dp))
+                                    .clip(RoundedCornerShape(24.dp))
                                     .background(if (selected) SpotifyGreen else SpotifyElevated)
                                     .clickable { selectedFilter = filter }
                                     .padding(horizontal = 14.dp, vertical = 7.dp)
@@ -262,7 +262,7 @@ fun HomeScreen(
                         Box(
                             modifier = Modifier
                                 .size(width = 148.dp, height = 96.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(16.dp))
                                 .background(
                                     Brush.linearGradient(
                                         colors = listOf(
@@ -300,7 +300,7 @@ private fun QuickPickCard(
     Row(
         modifier = modifier
             .height(56.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(SpotifyElevated)
             .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
