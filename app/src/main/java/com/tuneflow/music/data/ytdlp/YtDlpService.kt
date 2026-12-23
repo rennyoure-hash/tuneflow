@@ -130,10 +130,12 @@ class YtDlpService(private val context: Context) {
 
     suspend fun resolveAudioStreamUrl(
         sourceUrl: String,
-        quality: AudioQuality
+        quality: AudioQuality,
+        forceRefresh: Boolean = false
     ): Result<String> = withContext(Dispatchers.IO) {
         val cacheKey = "${sourceUrl}|${quality.name}"
         val now = System.currentTimeMillis()
+        if (forceRefresh) streamCache.remove(cacheKey)
         streamCache[cacheKey]?.let { cached ->
             if (now - cached.cachedAtMs < STREAM_CACHE_TTL_MS) {
                 return@withContext Result.success(cached.url)
