@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 class DownloadManager(
@@ -32,6 +33,7 @@ class DownloadManager(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val activeJobs = ConcurrentHashMap<String, Job>()
+    private val activeProcessIds = ConcurrentHashMap<String, String>()
 
     private val _downloadStates = MutableStateFlow<Map<String, DownloadState>>(emptyMap())
     val downloadStates: StateFlow<Map<String, DownloadState>> = _downloadStates.asStateFlow()
@@ -41,7 +43,7 @@ class DownloadManager(
 
     fun startDownload(track: Track) {
         if (activeJobs.containsKey(track.id)) return
-        val processId = "dl_${track.id}"
+        val processId = "dl_${UUID.randomUUID()}"
 
         // Register the job before it can run, preventing two rapid taps from
         // starting duplicate yt-dlp processes for the same track.
@@ -89,6 +91,7 @@ class DownloadManager(
                 _downloadEvents.tryEmit("Download gagal (${track.title}): $msg")
             } finally {
                 activeJobs.remove(track.id, thisJob)
+                activeProcessIds.remove(track.id, processId)
             }
         }
 
@@ -96,13 +99,15 @@ class DownloadManager(
             job.cancel()
             return
         }
+        activeProcessIds[track.id] = processId
         job.start()
     }
 
     fun cancelDownload(trackId: String) {
         val job = activeJobs.remove(trackId)
+        val processId = activeProcessIds.remove(trackId)
         job?.cancel()
-        ytDlpService.cancelDownload("dl_$trackId")
+        processId?.let(ytDlpService::cancelDownload)
         _downloadStates.update { it - trackId }
     }
 
