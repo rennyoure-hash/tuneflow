@@ -64,17 +64,24 @@ class MusicRepository(
         }
     }
 
-    suspend fun resolvePlayableUri(track: Track): Result<Uri> = withContext(Dispatchers.IO) {
+    suspend fun resolvePlayableUri(
+        track: Track,
+        forceRefresh: Boolean = false
+    ): Result<Uri> = withContext(Dispatchers.IO) {
         val saved = dao.getTrackById(track.id)
         val localPath = saved?.localFilePath ?: track.localFilePath
-        if (!localPath.isNullOrBlank()) {
+        if (!forceRefresh && !localPath.isNullOrBlank()) {
             val file = File(localPath)
             if (file.exists() && file.length() > 0L) {
                 return@withContext Result.success(Uri.fromFile(file))
             }
         }
         val quality = settingsStore.audioQuality.first()
-        ytDlpService.resolveAudioStreamUrl(track.sourceUrl, quality).map { Uri.parse(it) }
+        ytDlpService.resolveAudioStreamUrl(
+            track.sourceUrl,
+            quality,
+            forceRefresh = forceRefresh
+        ).map { Uri.parse(it) }
     }
 
     suspend fun recordPlay(track: Track) = withContext(Dispatchers.IO) {
