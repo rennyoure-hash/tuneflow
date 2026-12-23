@@ -62,7 +62,7 @@ fun TrackRow(
         Box(
             modifier = Modifier
                 .size(52.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(14.dp))
                 .background(SpotifyElevated),
             contentAlignment = Alignment.Center
         ) {
