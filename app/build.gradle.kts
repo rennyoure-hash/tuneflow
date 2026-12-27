@@ -98,7 +98,7 @@ dependencies {
         implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0") {
             because("Fix the vulnerable Jackson databind version bundled by youtubedl-android.")
         }
-        implementation("com.fasterxml.jackson.core:jackson-annotations:2.23.0") {
+        implementation("com.fasterxml.jackson.core:jackson-annotations:2.23") {
             because("Keep Jackson modules aligned on a patched release.")
         }
         implementation("commons-io:commons-io:2.22.0") {
