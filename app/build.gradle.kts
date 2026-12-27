@@ -91,6 +91,24 @@ kotlin {
 }
 
 dependencies {
+    constraints {
+        implementation("com.fasterxml.jackson.core:jackson-core:2.23.0") {
+            because("Override the vulnerable Jackson 2.11.1 pulled transitively by youtubedl-android.")
+        }
+        implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0") {
+            because("Fix the vulnerable Jackson databind version bundled by youtubedl-android.")
+        }
+        implementation("com.fasterxml.jackson.core:jackson-annotations:2.23.0") {
+            because("Keep Jackson modules aligned on a patched release.")
+        }
+        implementation("commons-io:commons-io:2.22.0") {
+            because("Override the vulnerable Commons IO 2.5 dependency from youtubedl-android.")
+        }
+        implementation("org.apache.commons:commons-compress:1.28.0") {
+            because("Override the vulnerable Commons Compress 1.12 dependency from youtubedl-android.")
+        }
+    }
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
