@@ -104,12 +104,6 @@ fun NowPlayingSheet(
     modifier: Modifier = Modifier
 ) {
     val track = playbackState.currentTrack ?: return
-    val extractedColor = rememberDominantColor(track.thumbnailUrl, fallback = Color(0xFF32165F))
-    val topGradientColor by animateColorAsState(
-        targetValue = lerp(extractedColor, Color(0xFF24163F), 0.15f),
-        label = "now_playing_top"
-    )
-
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var isDraggingSlider by remember { mutableStateOf(false) }
     var sliderDragValue by remember { mutableFloatStateOf(0f) }
@@ -125,15 +119,7 @@ fun NowPlayingSheet(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        topGradientColor,
-                        lerp(topGradientColor, SpotifyBlack, 0.55f),
-                        SpotifyBlack
-                    )
-                )
-            )
+            .background(SpotifyBlack)
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onDragStart = { verticalDrag = 0f },
