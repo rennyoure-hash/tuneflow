@@ -1,5 +1,6 @@
 package com.tuneflow.music.data.ytdlp
 
+import com.tuneflow.music.data.security.ExternalUrlValidator
 import com.tuneflow.music.model.Track
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -97,17 +98,16 @@ object YtDlpParser {
     }
 
     private fun buildSourceUrl(rawId: String, rawUrl: String?): String {
-        if (!rawUrl.isNullOrBlank()) {
-            if (rawUrl.startsWith("http://", ignoreCase = true) ||
-                rawUrl.startsWith("https://", ignoreCase = true)
-            ) {
-                return rawUrl
-            }
-        }
+        // yt-dlp metadata is untrusted: only retain syntactically valid HTTPS URLs.
+        val validatedUrl = rawUrl
+            ?.let { ExternalUrlValidator.validateHttpsUrlSyntax(it).getOrNull() }
+        if (validatedUrl != null) return validatedUrl
+
+        // For YouTube IDs, construct a canonical URL instead of forwarding arbitrary text.
         return if (youtubeIdRegex.matches(rawId)) {
             "https://www.youtube.com/watch?v=$rawId"
         } else {
-            rawUrl ?: rawId
+            ""
         }
     }
 
