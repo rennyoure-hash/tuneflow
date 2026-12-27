@@ -18,7 +18,7 @@ val hasReleaseSigning = listOf(
 
 android {
     namespace = "com.tuneflow.music"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.tuneflow.music"
