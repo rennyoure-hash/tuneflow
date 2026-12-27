@@ -263,9 +263,13 @@ class YtDlpService(private val context: Context) {
                 )
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (cancelled: YoutubeDL.CanceledException) {
+                coroutineContext.ensureActive()
+                throw cancelled
             } catch (_: Exception) {
                 null
             }
+            coroutineContext.ensureActive()
 
             val resolvedUrl = primaryUrl ?: executeGetUrl(
                 sourceUrl = validatedSource,
@@ -361,6 +365,7 @@ class YtDlpService(private val context: Context) {
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (cancelled: YoutubeDL.CanceledException) {
+                    currentCoroutineContext().ensureActive()
                     throw cancelled
                 } catch (_: Exception) {
                     currentCoroutineContext().ensureActive()
