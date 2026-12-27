@@ -119,7 +119,7 @@ fun TuneFlowRoot(
     LaunchedEffect(sharedUrlInput) {
         if (!sharedUrlInput.isNullOrBlank()) {
             // Defense in depth: the share payload is re-sanitized at the search boundary.
-            val safeInput = ExternalUrlValidator.sanitizeSharedInput(sharedUrlInput)
+            val safeInput = ExternalUrlValidator.sanitizeSharedInputForSearch(sharedUrlInput)
             if (!safeInput.isNullOrBlank()) {
                 currentTab = MainTab.SEARCH
                 detailRoute = null
