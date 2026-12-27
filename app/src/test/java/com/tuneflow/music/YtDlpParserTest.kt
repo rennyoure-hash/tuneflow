@@ -97,6 +97,32 @@ class YtDlpParserTest {
     }
 
     @Test
+    fun `yt dlp request terminator keeps option-like input in the URL position`() {
+        val optionLikeInput = "--exec=touch /tmp/tuneflow-should-not-run"
+        val command = com.yausername.youtubedl_android.YoutubeDLRequest(optionLikeInput)
+            .apply { addCommands(listOf("--")) }
+            .buildCommand()
+
+        assertEquals(listOf("--", optionLikeInput), command.takeLast(2))
+    }
+
+    @Test
+    fun `parser rejects untrusted thumbnail URLs`() {
+        val payload = """
+            {
+              "id": "unsafe-track",
+              "title": "Untrusted thumbnail",
+              "webpage_url": "https://example.com/track",
+              "thumbnail": "file:///data/data/com.example.secret"
+            }
+        """.trimIndent()
+
+        val tracks = YtDlpParser.parseFlatPlaylistJson(payload)
+        assertEquals(1, tracks.size)
+        assertEquals("", tracks.single().thumbnailUrl)
+    }
+
+    @Test
     fun `strict parser surfaces malformed JSON for engine diagnostics`() {
         assertThrows(SerializationException::class.java) {
             YtDlpParser.parseFlatPlaylistJsonOrThrow("""{"entries":[{"id":""")

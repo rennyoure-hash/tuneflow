@@ -39,15 +39,6 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           if [[ ! -x "$SDKMANAGER" ]]; then
-            # Runner images may not expose cmdline-tools/latest; locate the installed SDK Manager binary.
-            for candidate in "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager; do
-              if [[ -x "$candidate" ]]; then
-                SDKMANAGER="$candidate"
-                break
-              fi
-            done
-          fi
-          if [[ ! -x "$SDKMANAGER" ]]; then
             echo "sdkmanager not found under $SDK_ROOT/cmdline-tools" >&2
             exit 1
           fi
