@@ -113,10 +113,18 @@ class DownloadManager(
 
     fun deleteDownload(track: Track) {
         scope.launch {
-            cancelDownload(track.id)
-            track.localFilePath?.let { path ->
-                runCatching { File(path).delete() }
-            }
+            val job = activeJobs.remove(track.id)
+            val processId = activeProcessIds.remove(track.id)
+            job?.cancel()
+            processId?.let(ytDlpService::cancelDownload)
+            job?.join()
+
+            val storedPath = dao.getTrackById(track.id)?.localFilePath ?: track.localFilePath
+            DownloadFilePolicy.deleteManagedFile(context, storedPath)
+            DownloadFilePolicy.cleanupTrackFiles(
+                DownloadFilePolicy.directory(context),
+                DownloadFilePolicy.trackKey(track.id)
+            )
             dao.updateLocalFilePath(track.id, null)
             _downloadStates.update { it - track.id }
         }

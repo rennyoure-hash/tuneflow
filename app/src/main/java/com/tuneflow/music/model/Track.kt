@@ -16,7 +16,7 @@ data class Track(
     val addedAt: Long = System.currentTimeMillis()
 ) {
     val isOfflineAvailable: Boolean
-        get() = !localFilePath.isNullOrBlank() && File(localFilePath).exists()
+        get() = !localFilePath.isNullOrBlank() && File(localFilePath).let { it.isFile && it.length() > 0L }
 }
 
 data class Playlist(

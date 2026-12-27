@@ -85,7 +85,7 @@ class MusicRepository(
         val localPath = saved?.localFilePath ?: track.localFilePath
         if (!forceRefresh && !localPath.isNullOrBlank()) {
             val file = File(localPath)
-            if (file.exists() && file.length() > 0L) {
+            if (file.isFile && file.length() > 0L) {
                 return@withContext Result.success(Uri.fromFile(file))
             }
         }

@@ -48,6 +48,7 @@ import com.tuneflow.music.ui.theme.SpotifyElevated
 import com.tuneflow.music.ui.theme.SpotifyGray
 import com.tuneflow.music.ui.theme.SpotifyGreen
 import com.tuneflow.music.ui.theme.SpotifyWhite
+import com.tuneflow.music.ui.theme.SpotifySurface
 import com.tuneflow.music.ui.theme.rememberDominantColor
 
 enum class CollectionMode {

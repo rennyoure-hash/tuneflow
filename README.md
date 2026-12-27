@@ -30,3 +30,16 @@ File `.apk` yang dihasilkan di **Actions → Workflow Run → Artifacts (`TuneFl
 3. Buka tab **Actions** di GitHub, pilih workflow run yang berstatus sukses, lalu unduh artifact **`TuneFlow-APKs`**. Artifact debug bukan APK release yang ditandatangani untuk distribusi.
 
 > **Catatan:** `yt-dlp` hanya mendukung ekstraksi media publik non-DRM.
+
+
+## Build and release
+
+Pull requests and branch builds publish debug APKs as CI artifacts for testing. Debug APKs are never attached to a GitHub Release.
+
+A tagged signed release requires these GitHub Actions secrets:
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_STORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+
+The release workflow skips publishing when signing secrets are absent. Keep the keystore and passwords outside the repository.
