@@ -22,7 +22,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
@@ -33,6 +35,8 @@ import kotlin.concurrent.write
 class YtDlpService(private val context: Context) {
 
     private val initMutex = Mutex()
+    // Keep native yt-dlp process count bounded under rapid searches and downloads.
+    private val ytDlpProcessSemaphore = Semaphore(MAX_CONCURRENT_YTDLP_PROCESSES)
     private val binaryLock = ReentrantReadWriteLock()
     private val streamCache = StreamUrlCache(clock = { SystemClock.elapsedRealtime() })
     // elapsedRealtime is monotonic, so wall-clock changes cannot expire the cache early/late.
@@ -145,6 +149,7 @@ class YtDlpService(private val context: Context) {
             val target = validatedDirectUrl ?: "ytsearch$limit:$cleanQuery"
             val request = YoutubeDLRequest(target).apply {
                 addOption("--flat-playlist")
+                addOption("--playlist-end", limit.toString())
                 addOption("--dump-single-json")
                 addOption("--no-warnings")
                 addOption("--no-update")
@@ -167,11 +172,13 @@ class YtDlpService(private val context: Context) {
             val startedAt = SystemClock.elapsedRealtime()
             try {
                 coroutineContext.ensureActive()
-                val response = binaryLock.read {
-                    // Re-check after acquiring the lock: a binary update may have held it
-                    // while this search was waiting, and the caller may have cancelled.
-                    coroutineContext.ensureActive()
-                    YoutubeDL.getInstance().execute(request, processId) { _, _, _ -> }
+                val response = ytDlpProcessSemaphore.withPermit {
+                    binaryLock.read {
+                        // Re-check after acquiring the lock: a binary update may have held it
+                        // while this search was waiting, and the caller may have cancelled.
+                        coroutineContext.ensureActive()
+                        YoutubeDL.getInstance().execute(request, processId) { _, _, _ -> }
+                    }
                 }
                 coroutineContext.ensureActive()
 
@@ -300,7 +307,7 @@ class YtDlpService(private val context: Context) {
         }
     }
 
-    private fun executeGetUrl(
+    private suspend fun executeGetUrl(
         sourceUrl: String,
         formatSelector: String,
         extractorArgs: String?,
@@ -316,8 +323,10 @@ class YtDlpService(private val context: Context) {
                 addOption("--extractor-args", extractorArgs)
             }
         }
-        val response = binaryLock.read {
-            YoutubeDL.getInstance().execute(request, processId) { _, _, _ -> }
+        val response = ytDlpProcessSemaphore.withPermit {
+            binaryLock.read {
+                YoutubeDL.getInstance().execute(request, processId) { _, _, _ -> }
+            }
         }
         return response.out
             .lineSequence()
@@ -414,7 +423,7 @@ class YtDlpService(private val context: Context) {
         }
     }
 
-    private fun executeDownloadRequest(
+    private suspend fun executeDownloadRequest(
         sourceUrl: String,
         outputTemplate: String,
         processId: String,
@@ -440,9 +449,11 @@ class YtDlpService(private val context: Context) {
             addOption("-o", outputTemplate)
         }
 
-        binaryLock.read {
-            YoutubeDL.getInstance().execute(request, processId) { progress: Float, etaInSeconds: Long, _: String ->
-                onProgress(progress.coerceIn(0f, 100f) / 100f, etaInSeconds)
+        ytDlpProcessSemaphore.withPermit {
+            binaryLock.read {
+                YoutubeDL.getInstance().execute(request, processId) { progress: Float, etaInSeconds: Long, _: String ->
+                    onProgress(progress.coerceIn(0f, 100f) / 100f, etaInSeconds)
+                }
             }
         }
     }
@@ -493,8 +504,10 @@ class YtDlpService(private val context: Context) {
                 addOption("--no-warnings")
                 addOption("--skip-download")
             }
-            val response = binaryLock.read {
-                YoutubeDL.getInstance().execute(request)
+            val response = ytDlpProcessSemaphore.withPermit {
+                binaryLock.read {
+                    YoutubeDL.getInstance().execute(request)
+                }
             }
             val elapsedMs = System.currentTimeMillis() - startMs
             val tracks = YtDlpParser.parseFlatPlaylistJson(response.out)
@@ -529,6 +542,7 @@ class YtDlpService(private val context: Context) {
     companion object {
         private const val TAG = "TuneFlowSearch"
         private const val MAX_SEARCH_QUERY_LENGTH = 2_048
+        private const val MAX_CONCURRENT_YTDLP_PROCESSES = 2
         private const val AUTO_UPDATE_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
     }
 }
