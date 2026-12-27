@@ -54,6 +54,7 @@ class ExternalUrlValidatorTest {
         )
         assertEquals("lofi hip hop", ExternalUrlValidator.sanitizeSharedInput("  lofi hip hop  "))
         assertNull(ExternalUrlValidator.sanitizeSharedInput("http://127.0.0.1/private"))
+        assertNull(ExternalUrlValidator.sanitizeSharedInput("https://youtube.com/\n"))
         assertNull(ExternalUrlValidator.sanitizeSharedInput("x".repeat(300)))
     }
 

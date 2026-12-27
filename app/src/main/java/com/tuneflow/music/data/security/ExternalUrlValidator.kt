@@ -18,10 +18,10 @@ object ExternalUrlValidator {
     private val sharedUrlPattern = Regex("(?i)https://[^\\s<>\\\"']+")
 
     fun validateHttpsUrlSyntax(input: String): Result<String> = runCatching {
+        require(input.none(Char::isISOControl)) { "URL mengandung karakter kontrol" }
         val value = input.trim()
         require(value.isNotEmpty()) { "URL kosong" }
         require(value.length <= MAX_URL_LENGTH) { "URL terlalu panjang" }
-        require(value.none(Char::isISOControl)) { "URL mengandung karakter kontrol" }
 
         val uri = URI(value)
         require(uri.isAbsolute && uri.scheme.equals("https", ignoreCase = true)) {
@@ -96,11 +96,19 @@ object ExternalUrlValidator {
             is Inet6Address -> {
                 val first = bytes[0]
                 val second = bytes[1]
-                val isUniqueLocal = (first and 0xFE) == 0xFC
+                // Only global-unicast 2000::/3 is accepted. Reject transition,
+                // documentation and protocol-assignment ranges that may encode
+                // or route to non-public IPv4 destinations.
+                val isGlobalUnicast = first in 0x20..0x3F
+                val isTeredo = first == 0x20 && second == 0x01 &&
+                    bytes[2] == 0x00 && bytes[3] <= 0x01
+                val isSixToFour = first == 0x20 && second == 0x02
                 val isDocumentation = first == 0x20 && second == 0x01 &&
                     bytes[2] == 0x0D && bytes[3] == 0xB8
-                val isMulticastOrUnspecifiedScope = first == 0xFF
-                !isUniqueLocal && !isDocumentation && !isMulticastOrUnspecifiedScope
+                val isOrchid = first == 0x20 && second == 0x01 &&
+                    bytes[2] == 0x00 && bytes[3] in 0x10..0x2F
+                isGlobalUnicast && !isTeredo && !isSixToFour &&
+                    !isDocumentation && !isOrchid
             }
             else -> true
         }
@@ -111,10 +119,9 @@ object ExternalUrlValidator {
      * Never forwards arbitrary ACTION_SEND text directly to yt-dlp.
      */
     fun sanitizeSharedInput(input: String): String? {
+        if (input.any(Char::isISOControl)) return null
         val value = input.trim()
-        if (value.isEmpty() || value.length > MAX_URL_LENGTH ||
-            value.any(Char::isISOControl)
-        ) {
+        if (value.isEmpty() || value.length > MAX_URL_LENGTH) {
             return null
         }
 
