@@ -143,10 +143,11 @@ class YtDlpParserTest {
     fun `clean and noisy JSON preserve the same parsed results`() {
         val clean = """{"entries":[{"id":"abcdefghijk","title":"Track","duration":123}]}"""
         val noisy = "diagnostic\n$clean\ntrailing diagnostic"
-        assertEquals(
-            YtDlpParser.parseFlatPlaylistJson(clean),
-            YtDlpParser.parseFlatPlaylistJson(noisy)
-        )
+        val cleanTracks = YtDlpParser.parseFlatPlaylistJson(clean)
+            .map { it.copy(addedAt = 0L) }
+        val noisyTracks = YtDlpParser.parseFlatPlaylistJson(noisy)
+            .map { it.copy(addedAt = 0L) }
+        assertEquals(cleanTracks, noisyTracks)
     }
 
     @Test

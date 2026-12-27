@@ -9,22 +9,22 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// TuneFlow — Midnight Audio brand palette.
-val SpotifyBlack = Color(0xFF080611)
-val SpotifySurface = Color(0xFF121020)
-val SpotifyElevated = Color(0xFF1B1830)
-val SpotifyHighlight = Color(0xFF292344)
-val SpotifyGreen = Color(0xFF8B3DFF) // Kept for source compatibility; now the brand purple.
-val SpotifyGreenBright = Color(0xFFB78AFF)
-val SpotifyWhite = Color(0xFFF8F6FF)
-val SpotifyGray = Color(0xFFB7B1C9)
-val SpotifyDarkGray = Color(0xFF625A78)
-val SpotifyError = Color(0xFFFF647C)
-val TuneFlowCyan = Color(0xFF65D9FF)
+// TuneFlow — restrained AMOLED palette with a soft mint accent.
+val SpotifyBlack = Color(0xFF080B0A)
+val SpotifySurface = Color(0xFF111614)
+val SpotifyElevated = Color(0xFF1A211E)
+val SpotifyHighlight = Color(0xFF26312C)
+val SpotifyGreen = Color(0xFF60E6AE)
+val SpotifyGreenBright = Color(0xFF79F0BC)
+val SpotifyWhite = Color(0xFFF4F7F5)
+val SpotifyGray = Color(0xFFA5B0AA)
+val SpotifyDarkGray = Color(0xFF59665F)
+val SpotifyError = Color(0xFFFF727C)
+val TuneFlowCyan = Color(0xFF82CFC2)
 
 private val TuneFlowColorScheme = darkColorScheme(
     primary = SpotifyGreen,
-    onPrimary = SpotifyWhite,
+    onPrimary = SpotifyBlack,
     secondary = SpotifyGreenBright,
     onSecondary = SpotifyBlack,
     tertiary = TuneFlowCyan,
@@ -37,26 +37,26 @@ private val TuneFlowColorScheme = darkColorScheme(
     onSurfaceVariant = SpotifyGray,
     outline = SpotifyDarkGray,
     error = SpotifyError,
-    onError = SpotifyWhite
+    onError = SpotifyBlack
 )
 
 private val TuneFlowTypography = Typography(
     headlineLarge = TextStyle(
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 30.sp,
-        lineHeight = 36.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
         color = SpotifyWhite
     ),
     headlineMedium = TextStyle(
-        fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 23.sp,
+        lineHeight = 29.sp,
         color = SpotifyWhite
     ),
     titleLarge = TextStyle(
-        fontWeight = FontWeight.Bold,
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 19.sp,
+        lineHeight = 25.sp,
         color = SpotifyWhite
     ),
     titleMedium = TextStyle(
@@ -67,8 +67,8 @@ private val TuneFlowTypography = Typography(
     ),
     bodyLarge = TextStyle(
         fontWeight = FontWeight.Medium,
-        fontSize = 15.sp,
-        lineHeight = 21.sp,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
         color = SpotifyWhite
     ),
     bodyMedium = TextStyle(
@@ -78,7 +78,7 @@ private val TuneFlowTypography = Typography(
         color = SpotifyGray
     ),
     labelMedium = TextStyle(
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         color = SpotifyGray
