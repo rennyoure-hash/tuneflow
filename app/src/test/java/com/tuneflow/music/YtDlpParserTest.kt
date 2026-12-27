@@ -97,6 +97,22 @@ class YtDlpParserTest {
     }
 
     @Test
+    fun `parser rejects untrusted thumbnail URLs`() {
+        val payload = """
+            {
+              "id": "unsafe-track",
+              "title": "Untrusted thumbnail",
+              "webpage_url": "https://example.com/track",
+              "thumbnail": "file:///data/data/com.example.secret"
+            }
+        """.trimIndent()
+
+        val tracks = YtDlpParser.parseFlatPlaylistJson(payload)
+        assertEquals(1, tracks.size)
+        assertEquals("", tracks.single().thumbnailUrl)
+    }
+
+    @Test
     fun `strict parser surfaces malformed JSON for engine diagnostics`() {
         assertThrows(SerializationException::class.java) {
             YtDlpParser.parseFlatPlaylistJsonOrThrow("""{"entries":[{"id":""")
