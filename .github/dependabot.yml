@@ -10,6 +10,10 @@ updates:
       time: "04:00"
       timezone: "Asia/Jakarta"
     open-pull-requests-limit: 10
+    ignore:
+      # CodeQL 2.27.7's Kotlin extractor supports versions below 2.4.30.
+      - dependency-name: "org.jetbrains.kotlin*"
+        versions: [">=2.4.30"]
     groups:
       androidx:
         patterns:

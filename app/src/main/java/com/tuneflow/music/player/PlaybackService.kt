@@ -77,8 +77,10 @@ class PlaybackService : MediaSessionService() {
             .build()
     }
 
+    @OptIn(UnstableApi::class)
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
-        return mediaSession
+        // Reject untrusted controllers before a session is exposed to them.
+        return mediaSession.takeIf { controllerInfo.isTrusted }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {

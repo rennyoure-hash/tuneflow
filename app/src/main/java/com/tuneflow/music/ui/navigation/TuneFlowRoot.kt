@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tuneflow.music.data.security.ExternalUrlValidator
 import com.tuneflow.music.model.DownloadState
 import com.tuneflow.music.model.Track
 import com.tuneflow.music.ui.components.AddToPlaylistSheet
@@ -117,9 +118,13 @@ fun TuneFlowRoot(
 
     LaunchedEffect(sharedUrlInput) {
         if (!sharedUrlInput.isNullOrBlank()) {
-            currentTab = MainTab.SEARCH
-            detailRoute = null
-            viewModel.submitSearch(sharedUrlInput)
+            // Defense in depth: the share payload is re-sanitized at the search boundary.
+            val safeInput = ExternalUrlValidator.sanitizeSharedInput(sharedUrlInput)
+            if (!safeInput.isNullOrBlank()) {
+                currentTab = MainTab.SEARCH
+                detailRoute = null
+                viewModel.submitSearch(safeInput)
+            }
             onConsumedSharedUrl()
         }
     }
