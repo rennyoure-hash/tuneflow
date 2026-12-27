@@ -129,7 +129,7 @@ fun SearchScreen(
                     onValueChange = onQueryChange,
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(
-                        color = Color(0xFF121212),
+                        color = SpotifyWhite,
                         fontWeight = FontWeight.Medium
                     ),
                     cursorBrush = SolidColor(SpotifyGreen),
@@ -166,7 +166,7 @@ fun SearchScreen(
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = "Hapus",
-                        tint = Color(0xFF121212),
+                        tint = SpotifyWhite,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -184,7 +184,7 @@ fun SearchScreen(
                     Icon(
                         imageVector = Icons.Filled.ContentPaste,
                         contentDescription = "Tempel dari clipboard",
-                        tint = Color(0xFF121212),
+                        tint = SpotifyWhite,
                         modifier = Modifier.size(20.dp)
                     )
                 }

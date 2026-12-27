@@ -16,6 +16,7 @@ import com.tuneflow.music.model.SleepTimerOption
 import com.tuneflow.music.model.Track
 import com.tuneflow.music.player.PlaybackUiState
 import com.tuneflow.music.player.PlayerController
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -85,13 +86,34 @@ class TuneFlowViewModel(
     val ytDlpTestResult: StateFlow<String?> = _ytDlpTestResult.asStateFlow()
 
     private var searchJob: Job? = null
+    private var searchGeneration: Long = 0L
 
     fun observePlaylist(playlistId: Long) = repository.observePlaylist(playlistId)
 
     fun updateSearchQuery(query: String) {
-        _searchState.update { it.copy(query = query) }
-        if (query.isBlank()) {
-            _searchState.update { it.copy(results = emptyList(), error = null, hasSearched = false) }
+        if (query != _searchState.value.query) {
+            searchGeneration += 1L
+            searchJob?.cancel()
+            searchJob = null
+        }
+        _searchState.update { state ->
+            when {
+                query.isBlank() -> state.copy(
+                    query = query,
+                    isSearching = false,
+                    results = emptyList(),
+                    error = null,
+                    hasSearched = false
+                )
+                query != state.query -> state.copy(
+                    query = query,
+                    isSearching = false,
+                    results = emptyList(),
+                    error = null,
+                    hasSearched = false
+                )
+                else -> state.copy(query = query)
+            }
         }
     }
 
@@ -99,28 +121,59 @@ class TuneFlowViewModel(
         val targetQuery = (queryOverride ?: _searchState.value.query).trim()
         if (targetQuery.isEmpty()) return
 
+        searchGeneration += 1L
+        val generation = searchGeneration
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             _searchState.update {
-                it.copy(query = targetQuery, isSearching = true, error = null, hasSearched = true)
+                it.copy(
+                    query = targetQuery,
+                    isSearching = true,
+                    results = emptyList(),
+                    error = null,
+                    hasSearched = true
+                )
             }
-            val result = repository.searchTracks(targetQuery)
-            result.onSuccess { tracks ->
-                val uniqueTracks = tracks.distinctBy { it.id }
-                _searchState.update {
-                    it.copy(
-                        isSearching = false,
-                        results = uniqueTracks,
-                        error = if (uniqueTracks.isEmpty()) "Tidak ada lagu ditemukan untuk \"$targetQuery\"" else null
-                    )
+
+            try {
+                val result = repository.searchTracks(targetQuery)
+                result.onSuccess { tracks ->
+                    if (generation != searchGeneration) return@onSuccess
+                    val uniqueTracks = tracks.distinctBy { it.id }
+                    _searchState.update {
+                        it.copy(
+                            isSearching = false,
+                            results = uniqueTracks,
+                            error = if (uniqueTracks.isEmpty()) {
+                                "Tidak ada lagu ditemukan untuk \"$targetQuery\""
+                            } else {
+                                null
+                            }
+                        )
+                    }
+                }.onFailure { err ->
+                    if (err is CancellationException) throw err
+                    if (generation != searchGeneration) return@onFailure
+                    _searchState.update {
+                        it.copy(
+                            isSearching = false,
+                            error = err.message ?: "Gagal mencari lagu"
+                        )
+                    }
                 }
-            }.onFailure { err ->
-                _searchState.update {
-                    it.copy(
-                        isSearching = false,
-                        error = err.message ?: "Gagal mencari lagu"
-                    )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (err: Exception) {
+                if (generation == searchGeneration) {
+                    _searchState.update {
+                        it.copy(
+                            isSearching = false,
+                            error = err.message ?: "Gagal mencari lagu"
+                        )
+                    }
                 }
+            } finally {
+                if (generation == searchGeneration) searchJob = null
             }
         }
     }

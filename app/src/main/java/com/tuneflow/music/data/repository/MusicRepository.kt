@@ -1,6 +1,8 @@
 package com.tuneflow.music.data.repository
 
 import android.net.Uri
+import android.os.SystemClock
+import android.util.Log
 import com.tuneflow.music.data.local.MusicDao
 import com.tuneflow.music.data.local.PlaylistEntity
 import com.tuneflow.music.data.local.PlaylistTrackCrossRef
@@ -48,19 +50,16 @@ class MusicRepository(
             dao.insertSearchHistory(SearchHistoryEntity(clean))
         }
         return ytDlpService.searchTracks(clean).map { tracks ->
-            tracks.map { track ->
-                val saved = dao.getTrackById(track.id)
-                if (saved != null) {
-                    track.copy(
-                        isLiked = saved.isLiked,
-                        localFilePath = saved.localFilePath,
-                        lastPlayedAt = saved.lastPlayedAt,
-                        playCount = saved.playCount
-                    )
-                } else {
-                    track
-                }
-            }
+            if (tracks.isEmpty()) return@map emptyList()
+            val lookupStartedAt = SystemClock.elapsedRealtime()
+            val savedTracks = dao.getTracksByIds(tracks.map { it.id })
+            val merged = TrackMetadataMerger.merge(tracks, savedTracks)
+            val lookupMillis = SystemClock.elapsedRealtime() - lookupStartedAt
+            Log.d(
+                "TuneFlowSearch",
+                "local metadata batch • ${lookupMillis}ms • results=${tracks.size} • saved=${savedTracks.size}"
+            )
+            merged
         }
     }
 
