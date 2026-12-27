@@ -5,6 +5,8 @@ import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.URI
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Validation for URLs received from search input, Android share intents and persisted tracks.
@@ -133,5 +135,18 @@ object ExternalUrlValidator {
 
         if (value.contains("://") || value.length > MAX_SHARED_QUERY_LENGTH) return null
         return value
+    }
+
+    /**
+     * Sanitize Android share input and resolve public-address checks before it reaches
+     * the ViewModel/search pipeline. DNS work is deliberately kept off the UI thread.
+     */
+    suspend fun sanitizeSharedInputForSearch(input: String): String? = withContext(Dispatchers.IO) {
+        val safeInput = sanitizeSharedInput(input) ?: return@withContext null
+        if (safeInput.startsWith("https://", ignoreCase = true)) {
+            validatePublicHttpsUrl(safeInput).getOrNull()
+        } else {
+            safeInput
+        }
     }
 }
