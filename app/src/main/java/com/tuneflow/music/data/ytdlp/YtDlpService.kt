@@ -334,10 +334,6 @@ class YtDlpService(private val context: Context) {
         processId: String,
         onProgress: (Float, Long) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
-        ensureInitialized().getOrElse { return@withContext Result.failure(it) }
-        val validatedSource = ExternalUrlValidator.validatePublicHttpsUrl(track.sourceUrl)
-            .getOrElse { return@withContext Result.failure(it) }
-
         val downloadDir = DownloadFilePolicy.directory(context)
         if ((!downloadDir.exists() && !downloadDir.mkdirs()) || !downloadDir.isDirectory) {
             return@withContext Result.failure(
@@ -345,10 +341,23 @@ class YtDlpService(private val context: Context) {
             )
         }
 
+        // Preserve already-downloaded files from the previous filename scheme and allow
+        // offline re-download requests to resolve without initializing yt-dlp or network.
+        track.localFilePath?.let(::File)?.takeIf {
+            DownloadFilePolicy.isManagedFile(context, it) &&
+                DownloadFilePolicy.isCompletedAudioFile(it)
+        }?.let {
+            return@withContext Result.success(it)
+        }
+
         val fileKey = DownloadFilePolicy.trackKey(track.id)
         DownloadFilePolicy.completedFiles(downloadDir, fileKey).firstOrNull()?.let {
             return@withContext Result.success(it)
         }
+
+        ensureInitialized().getOrElse { return@withContext Result.failure(it) }
+        val validatedSource = ExternalUrlValidator.validatePublicHttpsUrl(track.sourceUrl)
+            .getOrElse { return@withContext Result.failure(it) }
 
         val outputTemplate = File(downloadDir, fileKey + ".%(ext)s").absolutePath
         try {
