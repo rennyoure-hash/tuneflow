@@ -97,6 +97,16 @@ class YtDlpParserTest {
     }
 
     @Test
+    fun `yt dlp request terminator keeps option-like input in the URL position`() {
+        val optionLikeInput = "--exec=touch /tmp/tuneflow-should-not-run"
+        val command = com.yausername.youtubedl_android.YoutubeDLRequest(optionLikeInput)
+            .apply { addCommands(listOf("--")) }
+            .buildCommand()
+
+        assertEquals(listOf("--", optionLikeInput), command.takeLast(2))
+    }
+
+    @Test
     fun `parser rejects untrusted thumbnail URLs`() {
         val payload = """
             {
