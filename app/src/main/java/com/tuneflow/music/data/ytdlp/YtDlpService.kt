@@ -121,7 +121,7 @@ class YtDlpService(private val context: Context) {
                     IllegalArgumentException("Kueri terlalu panjang atau tidak valid")
                 )
             }
-            require(limit in 1..50) { "Search limit must be between 1 and 50" }
+            require(limit in 1..MAX_SEARCH_RESULTS) { "Search limit must be between 1 and $MAX_SEARCH_RESULTS" }
 
             val isDirectUrl = YtDlpParser.isDirectUrl(cleanQuery)
             val validatedDirectUrl = if (isDirectUrl) {
@@ -158,6 +158,11 @@ class YtDlpService(private val context: Context) {
                 // Search is metadata-only; progress and ANSI rendering add no useful output.
                 addOption("--no-progress")
                 addOption("--no-color")
+                addOption("--socket-timeout", REQUEST_SOCKET_TIMEOUT_SECONDS)
+                addOption("--retries", MAX_YTDLP_RETRIES)
+                addOption("--extractor-retries", MAX_YTDLP_RETRIES)
+                // Ensure the input URL/query is never parsed as an additional yt-dlp option.
+                addCommands(listOf("--"))
             }
 
             val processId = "search_${UUID.randomUUID()}"
@@ -319,6 +324,10 @@ class YtDlpService(private val context: Context) {
             addOption("--no-playlist")
             addOption("--no-warnings")
             addOption("--no-update")
+            addOption("--socket-timeout", REQUEST_SOCKET_TIMEOUT_SECONDS)
+            addOption("--retries", MAX_YTDLP_RETRIES)
+            addOption("--extractor-retries", MAX_YTDLP_RETRIES)
+            addCommands(listOf("--"))
             if (!extractorArgs.isNullOrBlank()) {
                 addOption("--extractor-args", extractorArgs)
             }
@@ -444,9 +453,14 @@ class YtDlpService(private val context: Context) {
                 addOption("-f", "bestaudio[ext=m4a]/bestaudio/best")
             }
             addOption("--no-playlist")
+            addOption("--max-downloads", 1)
             addOption("--no-warnings")
             addOption("--no-update")
+            addOption("--socket-timeout", REQUEST_SOCKET_TIMEOUT_SECONDS)
+            addOption("--retries", MAX_YTDLP_RETRIES)
+            addOption("--extractor-retries", MAX_YTDLP_RETRIES)
             addOption("-o", outputTemplate)
+            addCommands(listOf("--"))
         }
 
         ytDlpProcessSemaphore.withPermit {
@@ -503,6 +517,9 @@ class YtDlpService(private val context: Context) {
                 addOption("--dump-single-json")
                 addOption("--no-warnings")
                 addOption("--skip-download")
+                addOption("--socket-timeout", REQUEST_SOCKET_TIMEOUT_SECONDS)
+                addOption("--retries", MAX_YTDLP_RETRIES)
+                addCommands(listOf("--"))
             }
             val response = ytDlpProcessSemaphore.withPermit {
                 binaryLock.read {
@@ -542,7 +559,10 @@ class YtDlpService(private val context: Context) {
     companion object {
         private const val TAG = "TuneFlowSearch"
         private const val MAX_SEARCH_QUERY_LENGTH = 2_048
+        private const val MAX_SEARCH_RESULTS = 50
         private const val MAX_CONCURRENT_YTDLP_PROCESSES = 2
+        private const val REQUEST_SOCKET_TIMEOUT_SECONDS = 15
+        private const val MAX_YTDLP_RETRIES = 2
         private const val AUTO_UPDATE_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
     }
 }
