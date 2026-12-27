@@ -42,7 +42,7 @@ jobs:
         with:
           gradle-version: '9.9.4'
 
-      - name: Install Android SDK 37
+      - name: Install Android SDK 36
         shell: bash
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -63,8 +63,24 @@ jobs:
         uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: java-kotlin
-          build-mode: autobuild
+          build-mode: manual
           queries: security-extended
+
+      - name: Build application for CodeQL
+        shell: bash
+        run: |
+          delays=(0 15 45)
+          for attempt in 1 2 3; do
+            if ./gradlew :app:assembleDebug --no-daemon --stacktrace; then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              echo "Gradle build attempt $attempt failed; retrying after transient repository/network errors."
+              sleep "${delays[$attempt]}"
+            fi
+          done
+          echo "CodeQL build failed after 3 attempts." >&2
+          exit 1
 
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
