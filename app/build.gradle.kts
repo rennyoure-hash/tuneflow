@@ -107,6 +107,9 @@ dependencies {
         implementation("org.apache.commons:commons-compress:1.28.0") {
             because("Override the vulnerable Commons Compress 1.12 dependency from youtubedl-android.")
         }
+        ksp("com.google.guava:guava:33.8.0-jre") {
+            because("Override vulnerable Guava versions pulled by the Room KSP compiler.")
+        }
     }
 
     implementation(libs.androidx.core.ktx)
