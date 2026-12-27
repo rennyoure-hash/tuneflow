@@ -56,6 +56,12 @@ jobs:
         with:
           gradle-version: '9.9.4'
 
+      - name: Inspect resolved Gradle build dependencies
+        shell: bash
+        run: |
+          ./gradlew buildEnvironment :app:buildEnvironment --no-daemon --console=plain |
+            grep -E 'com.google.guava:guava|org.apache.commons:commons-lang3|org.apache.httpcomponents:httpclient|org.bitbucket.b_c:jose4j|org.bouncycastle:|org.jdom:jdom2|com.fasterxml.jackson.core:|BUILD ' || true
+
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
 
