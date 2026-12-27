@@ -6,6 +6,7 @@ import com.tuneflow.music.data.local.TrackEntity
 import com.tuneflow.music.data.ytdlp.YtDlpService
 import com.tuneflow.music.model.DownloadState
 import com.tuneflow.music.model.Track
+import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -73,6 +74,10 @@ class DownloadManager(
                     _downloadEvents.tryEmit("Tersimpan offline: ${track.title}")
                 }.onFailure { err ->
                     if (err is CancellationException) throw err
+                    if (err is YoutubeDL.CanceledException) {
+                        _downloadStates.update { it - track.id }
+                        return@onFailure
+                    }
                     val msg = err.message ?: "Error tidak diketahui"
                     _downloadStates.update {
                         it + (track.id to DownloadState.Failed(msg))
@@ -131,8 +136,8 @@ class DownloadManager(
     }
 
     fun getDownloadedStorageBytes(): Long {
-        val dir = File(context.filesDir, "downloads")
+        val dir = DownloadFilePolicy.directory(context)
         if (!dir.exists()) return 0L
-        return dir.listFiles()?.sumOf { it.length() } ?: 0L
+        return dir.listFiles()?.filter { it.isFile && it.length() > 0L }?.sumOf { it.length() } ?: 0L
     }
 }

@@ -360,7 +360,10 @@ class YtDlpService(private val context: Context) {
                     )
                 } catch (cancelled: CancellationException) {
                     throw cancelled
+                } catch (cancelled: YoutubeDL.CanceledException) {
+                    throw cancelled
                 } catch (_: Exception) {
+                    currentCoroutineContext().ensureActive()
                     // Retry without thumbnail embedding, cleaning incomplete output first.
                     DownloadFilePolicy.cleanupTrackFiles(downloadDir, fileKey)
                     executeDownloadRequest(
