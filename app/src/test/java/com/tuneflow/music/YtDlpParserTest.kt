@@ -89,6 +89,14 @@ class YtDlpParserTest {
     }
 
     @Test
+    fun `parser rejects argument-like and non-HTTPS extractor source URLs`() {
+        val payload = """{"id":"not-youtube-id","title":"Unsafe source","webpage_url":"--exec=touch /tmp/pwned"}"""
+        val tracks = YtDlpParser.parseFlatPlaylistJson(payload)
+        assertEquals(1, tracks.size)
+        assertEquals("", tracks.single().sourceUrl)
+    }
+
+    @Test
     fun `strict parser surfaces malformed JSON for engine diagnostics`() {
         assertThrows(SerializationException::class.java) {
             YtDlpParser.parseFlatPlaylistJsonOrThrow("""{"entries":[{"id":""")
