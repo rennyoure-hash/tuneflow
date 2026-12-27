@@ -1,9 +1,10 @@
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.plugin.compose")
-    id("org.jetbrains.kotlin.plugin.serialization")
-    id("com.google.devtools.ksp")
-}
+import com.android.build.api.dsl.ApplicationExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
+
+apply(plugin = "com.android.application")
+apply(plugin = "org.jetbrains.kotlin.plugin.compose")
+apply(plugin = "org.jetbrains.kotlin.plugin.serialization")
+apply(plugin = "com.google.devtools.ksp")
 
 val releaseStoreFile = providers.gradleProperty("RELEASE_STORE_FILE").orNull
 val releaseStorePassword = providers.gradleProperty("RELEASE_STORE_PASSWORD").orNull
@@ -16,7 +17,7 @@ val hasReleaseSigning = listOf(
     releaseKeyPassword
 ).all { !it.isNullOrBlank() }
 
-android {
+extensions.configure<ApplicationExtension>("android") {
     namespace = "com.tuneflow.music"
     compileSdk = 36
 
@@ -83,7 +84,7 @@ android {
     }
 }
 
-kotlin {
+extensions.configure<KotlinAndroidProjectExtension>("kotlin") {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
@@ -91,63 +92,63 @@ kotlin {
 
 dependencies {
     constraints {
-        implementation("com.fasterxml.jackson.core:jackson-core:2.23.1") {
+        add("implementation", "com.fasterxml.jackson.core:jackson-core:2.23.1") {
             because("Override the vulnerable Jackson 2.11.1 pulled transitively by youtubedl-android.")
         }
-        implementation("com.fasterxml.jackson.core:jackson-databind:2.23.1") {
+        add("implementation", "com.fasterxml.jackson.core:jackson-databind:2.23.1") {
             because("Fix the vulnerable Jackson databind version bundled by youtubedl-android.")
         }
-        implementation("com.fasterxml.jackson.core:jackson-annotations:2.23") {
+        add("implementation", "com.fasterxml.jackson.core:jackson-annotations:2.23") {
             because("Keep Jackson modules aligned on a patched release.")
         }
-        implementation("commons-io:commons-io:2.22.0") {
+        add("implementation", "commons-io:commons-io:2.22.0") {
             because("Override the vulnerable Commons IO 2.5 dependency from youtubedl-android.")
         }
-        implementation("org.apache.commons:commons-compress:1.28.0") {
+        add("implementation", "org.apache.commons:commons-compress:1.28.0") {
             because("Override the vulnerable Commons Compress 1.12 dependency from youtubedl-android.")
         }
-        ksp("com.google.guava:guava:33.8.0-jre") {
+        add("ksp", "com.google.guava:guava:33.8.0-jre") {
             because("Override vulnerable Guava versions pulled by the Room KSP compiler.")
         }
     }
 
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.lifecycle.runtime.compose)
+    add("implementation", libs.androidx.core.ktx)
+    add("implementation", libs.androidx.activity.compose)
+    add("implementation", libs.androidx.lifecycle.runtime.ktx)
+    add("implementation", libs.androidx.lifecycle.viewmodel.compose)
+    add("implementation", libs.androidx.lifecycle.runtime.compose)
 
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material.icons.extended)
-    implementation(libs.androidx.navigation.compose)
-    debugImplementation(libs.androidx.compose.ui.tooling)
+    add("implementation", platform(libs.androidx.compose.bom))
+    add("implementation", libs.androidx.compose.ui)
+    add("implementation", libs.androidx.compose.ui.graphics)
+    add("implementation", libs.androidx.compose.ui.tooling.preview)
+    add("implementation", libs.androidx.compose.material3)
+    add("implementation", libs.androidx.compose.material.icons.extended)
+    add("implementation", libs.androidx.navigation.compose)
+    add("debugImplementation", libs.androidx.compose.ui.tooling)
 
-    implementation(libs.androidx.media3.exoplayer)
-    implementation(libs.androidx.media3.session)
-    implementation(libs.androidx.media3.common)
-    implementation(libs.androidx.media3.exoplayer.hls)
-    implementation(libs.androidx.media3.datasource)
+    add("implementation", libs.androidx.media3.exoplayer)
+    add("implementation", libs.androidx.media3.session)
+    add("implementation", libs.androidx.media3.common)
+    add("implementation", libs.androidx.media3.exoplayer.hls)
+    add("implementation", libs.androidx.media3.datasource)
     // Pin Media3 transitive Guava to a release containing current security fixes.
-    implementation(libs.google.guava)
+    add("implementation", libs.google.guava)
 
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
-    ksp(libs.androidx.room.compiler)
+    add("implementation", libs.androidx.room.runtime)
+    add("implementation", libs.androidx.room.ktx)
+    add("ksp", libs.androidx.room.compiler)
 
-    implementation(libs.youtubedl.android.library)
-    implementation(libs.youtubedl.android.ffmpeg)
+    add("implementation", libs.youtubedl.android.library)
+    add("implementation", libs.youtubedl.android.ffmpeg)
 
-    implementation(libs.coil.compose)
-    implementation(libs.androidx.palette.ktx)
-    implementation(libs.androidx.datastore.preferences)
+    add("implementation", libs.coil.compose)
+    add("implementation", libs.androidx.palette.ktx)
+    add("implementation", libs.androidx.datastore.preferences)
 
-    implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.kotlinx.serialization.json)
+    add("implementation", libs.kotlinx.coroutines.android)
+    add("implementation", libs.kotlinx.serialization.json)
 
-    testImplementation(libs.junit)
-    testImplementation(libs.kotlinx.coroutines.test)
+    add("testImplementation", libs.junit)
+    add("testImplementation", libs.kotlinx.coroutines.test)
 }
