@@ -64,7 +64,7 @@ class PlaybackService : MediaSessionService() {
                 // Do not expose track metadata or playback controls to arbitrary apps.
                 // System UI, Bluetooth/media controllers, and the owning app are trusted by Media3.
                 return if (controller.isTrusted) {
-                    MediaSession.ConnectionResult.accept(session)
+                    MediaSession.ConnectionResult.AcceptedResultBuilder(session).build()
                 } else {
                     MediaSession.ConnectionResult.reject()
                 }
