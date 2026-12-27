@@ -1,8 +1,10 @@
 package com.tuneflow.music
 
 import com.tuneflow.music.data.ytdlp.YtDlpParser
+import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -87,6 +89,13 @@ class YtDlpParserTest {
     }
 
     @Test
+    fun `strict parser surfaces malformed JSON for engine diagnostics`() {
+        assertThrows(SerializationException::class.java) {
+            YtDlpParser.parseFlatPlaylistJsonOrThrow("""{"entries":[{"id":""")
+        }
+    }
+
+    @Test
     fun `parseFlatPlaylistJson strips surrounding warnings skips live entries and deduplicates`() {
         val noisyJson = """
             WARNING: some deprecation warning
@@ -128,6 +137,16 @@ class YtDlpParserTest {
         assertEquals(1, tracks.size)
         assertEquals("waslive1234", tracks[0].id)
         assertEquals("Recorded Session", tracks[0].title)
+    }
+
+    @Test
+    fun `clean and noisy JSON preserve the same parsed results`() {
+        val clean = """{"entries":[{"id":"abcdefghijk","title":"Track","duration":123}]}"""
+        val noisy = "diagnostic\n$clean\ntrailing diagnostic"
+        assertEquals(
+            YtDlpParser.parseFlatPlaylistJson(clean),
+            YtDlpParser.parseFlatPlaylistJson(noisy)
+        )
     }
 
     @Test

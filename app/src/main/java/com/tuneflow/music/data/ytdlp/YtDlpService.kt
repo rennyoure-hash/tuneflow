@@ -39,7 +39,8 @@ class YtDlpService(private val context: Context) {
     private val initMutex = Mutex()
     private val binaryLock = ReentrantReadWriteLock()
     private val streamCache = ConcurrentHashMap<String, CachedStream>()
-    private val searchResultCache = SearchResultCache()
+    // elapsedRealtime is monotonic, so wall-clock changes cannot expire the cache early/late.
+    private val searchResultCache = SearchResultCache(clock = { SystemClock.elapsedRealtime() })
 
     private val _initState = MutableStateFlow<EngineInitState>(EngineInitState.Initializing)
     val initState: StateFlow<EngineInitState> = _initState.asStateFlow()
@@ -141,6 +142,9 @@ class YtDlpService(private val context: Context) {
                 addOption("--no-update")
                 addOption("--ignore-errors")
                 addOption("--skip-download")
+                // Search is metadata-only; progress and ANSI rendering add no useful output.
+                addOption("--no-progress")
+                addOption("--no-color")
             }
 
             val processId = "search_${UUID.randomUUID()}"
@@ -156,12 +160,18 @@ class YtDlpService(private val context: Context) {
             try {
                 coroutineContext.ensureActive()
                 val response = binaryLock.read {
+                    // Re-check after acquiring the lock: a binary update may have held it
+                    // while this search was waiting, and the caller may have cancelled.
+                    coroutineContext.ensureActive()
                     YoutubeDL.getInstance().execute(request, processId) { _, _, _ -> }
                 }
                 coroutineContext.ensureActive()
 
                 val parsedAt = SystemClock.elapsedRealtime()
-                val tracks = YtDlpParser.parseFlatPlaylistJson(response.out)
+                // Keep the strict parser here so malformed engine output is reported as an
+                // engine error instead of being mistaken for a valid zero-result search.
+                val tracks = YtDlpParser.parseFlatPlaylistJsonOrThrow(response.out)
+                coroutineContext.ensureActive()
                 val finishedAt = SystemClock.elapsedRealtime()
                 if (tracks.isEmpty() && response.err.isNotBlank()) {
                     val errText = response.err.trim().take(300)
@@ -175,12 +185,13 @@ class YtDlpService(private val context: Context) {
 
                 val ytDlpMillis = parsedAt - startedAt
                 val parseMillis = finishedAt - parsedAt
+                val totalMillis = finishedAt - startedAt
                 _lastDiagnostic.value =
                     "yt-dlp ${ytDlpMillis}ms • parse ${parseMillis}ms • ${tracks.size}/$limit hasil"
                 Log.d(
                     TAG,
-                    "search complete • yt-dlp=${ytDlpMillis}ms • parse=${parseMillis}ms • " +
-                        "results=${tracks.size} • limit=$limit • directUrl=$isDirectUrl"
+                    "search complete • total=${totalMillis}ms • yt-dlp=${ytDlpMillis}ms • " +
+                        "parse=${parseMillis}ms • results=${tracks.size} • limit=$limit • directUrl=$isDirectUrl"
                 )
                 Result.success(tracks)
             } catch (cancelled: CancellationException) {
@@ -448,7 +459,7 @@ class YtDlpService(private val context: Context) {
     }
 
     fun invalidateStreamCache(sourceUrl: String, quality: AudioQuality) {
-        streamCache.remove("${sourceUrl}|${quality.name}")
+        streamCache.remove("$sourceUrl|${quality.name}")
     }
 
     fun clearStreamCache() {

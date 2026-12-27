@@ -124,6 +124,13 @@ class TuneFlowViewModel(
         searchGeneration += 1L
         val generation = searchGeneration
         searchJob?.cancel()
+
+        // Persist search history independently so a Room write cannot delay the
+        // network-bound yt-dlp request. History failures must not fail a search.
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { repository.recordSearchHistory(targetQuery) }
+        }
+
         searchJob = viewModelScope.launch {
             _searchState.update {
                 it.copy(

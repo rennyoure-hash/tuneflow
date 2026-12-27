@@ -34,12 +34,18 @@ object YtDlpParser {
     }
 
     fun parseFlatPlaylistJsonOrThrow(jsonString: String): List<Track> {
-        val trimmed = jsonString.trim()
-        val start = trimmed.indexOf('{')
-        val end = trimmed.lastIndexOf('}')
+        // Avoid trim() + substring() allocations for the common clean-JSON response.
+        // yt-dlp can still emit diagnostics around the JSON, so isolate the JSON object
+        // only when there is actually non-JSON content around it.
+        val start = jsonString.indexOf('{')
+        val end = jsonString.lastIndexOf('}')
         if (start < 0 || end <= start) return emptyList()
 
-        val jsonSlice = trimmed.substring(start, end + 1)
+        val jsonSlice = if (start == 0 && end == jsonString.lastIndex) {
+            jsonString
+        } else {
+            jsonString.substring(start, end + 1)
+        }
         val root = json.parseToJsonElement(jsonSlice).jsonObject
         val entriesElement = root["entries"]
         return if (entriesElement is JsonArray) {
