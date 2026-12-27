@@ -37,17 +37,50 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle 8.14.9
+      - name: Set up Gradle 9.9.4
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          gradle-version: '8.14.9'
+          gradle-version: '9.9.4'
+
+      - name: Install Android SDK 36
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          fi
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            echo "sdkmanager not found under $SDK_ROOT/cmdline-tools" >&2
+            exit 1
+          fi
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses
+          set -o pipefail
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: java-kotlin
-          build-mode: autobuild
+          build-mode: manual
           queries: security-extended
+
+      - name: Build application for CodeQL
+        shell: bash
+        run: |
+          delays=(0 15 45)
+          for attempt in 1 2 3; do
+            if ./gradlew :app:assembleDebug --no-daemon --stacktrace; then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              echo "Gradle build attempt $attempt failed; retrying after transient repository/network errors."
+              sleep "${delays[$attempt]}"
+            fi
+          done
+          echo "CodeQL build failed after 3 attempts." >&2
+          exit 1
 
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6

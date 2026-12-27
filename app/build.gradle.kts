@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
@@ -19,7 +18,7 @@ val hasReleaseSigning = listOf(
 
 android {
     namespace = "com.tuneflow.music"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.tuneflow.music"
@@ -92,10 +91,10 @@ kotlin {
 
 dependencies {
     constraints {
-        implementation("com.fasterxml.jackson.core:jackson-core:2.23.0") {
+        implementation("com.fasterxml.jackson.core:jackson-core:2.23.1") {
             because("Override the vulnerable Jackson 2.11.1 pulled transitively by youtubedl-android.")
         }
-        implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0") {
+        implementation("com.fasterxml.jackson.core:jackson-databind:2.23.1") {
             because("Fix the vulnerable Jackson databind version bundled by youtubedl-android.")
         }
         implementation("com.fasterxml.jackson.core:jackson-annotations:2.23") {
