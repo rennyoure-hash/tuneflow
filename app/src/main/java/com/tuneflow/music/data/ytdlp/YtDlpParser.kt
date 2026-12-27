@@ -112,17 +112,22 @@ object YtDlpParser {
     }
 
     private fun extractBestThumbnail(obj: JsonObject, rawId: String): String {
+        // Thumbnail metadata is remote input too. Never expose arbitrary HTTP, file,
+        // credential-bearing, IP-literal or malformed URLs to the image loader.
         val direct = obj.stringOrNull("thumbnail")
-        if (!direct.isNullOrBlank() && direct.startsWith("http")) {
-            return direct
-        }
+            ?.let { ExternalUrlValidator.validateHttpsUrlSyntax(it).getOrNull() }
+        if (direct != null) return direct
+
         val thumbnails = obj["thumbnails"] as? JsonArray
-        if (thumbnails != null && thumbnails.isNotEmpty()) {
-            val best = thumbnails.mapNotNull { it as? JsonObject }
-                .lastOrNull { !it.stringOrNull("url").isNullOrBlank() }
-                ?.stringOrNull("url")
-            if (!best.isNullOrBlank()) return best
-        }
+        val bestSafeThumbnail = thumbnails
+            ?.mapNotNull { it as? JsonObject }
+            ?.mapNotNull { thumbnail ->
+                thumbnail.stringOrNull("url")
+                    ?.let { ExternalUrlValidator.validateHttpsUrlSyntax(it).getOrNull() }
+            }
+            ?.lastOrNull()
+        if (bestSafeThumbnail != null) return bestSafeThumbnail
+
         return if (youtubeIdRegex.matches(rawId)) {
             "https://i.ytimg.com/vi/$rawId/hqdefault.jpg"
         } else {
