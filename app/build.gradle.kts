@@ -92,7 +92,7 @@ kotlin {
 
 dependencies {
     constraints {
-        implementation("com.fasterxml.jackson.core:jackson-core:2.23.0") {
+        implementation("com.fasterxml.jackson.core:jackson-core:2.23.1") {
             because("Override the vulnerable Jackson 2.11.1 pulled transitively by youtubedl-android.")
         }
         implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0") {
