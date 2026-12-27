@@ -55,7 +55,24 @@ class PlaybackService : MediaSessionService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val sessionCallback = object : MediaSession.Callback {
+            @OptIn(UnstableApi::class)
+            override fun onConnect(
+                session: MediaSession,
+                controller: MediaSession.ControllerInfo
+            ): MediaSession.ConnectionResult {
+                // Do not expose track metadata or playback controls to arbitrary apps.
+                // System UI, Bluetooth/media controllers, and the owning app are trusted by Media3.
+                return if (controller.isTrusted) {
+                    MediaSession.ConnectionResult.AcceptedResultBuilder(session).build()
+                } else {
+                    MediaSession.ConnectionResult.reject()
+                }
+            }
+        }
+
         mediaSession = MediaSession.Builder(this, player)
+            .setCallback(sessionCallback)
             .setSessionActivity(sessionActivity)
             .build()
     }
