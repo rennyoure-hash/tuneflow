@@ -52,6 +52,7 @@ import com.tuneflow.music.ui.components.MiniPlayer
 import com.tuneflow.music.ui.components.NowPlayingSheet
 import com.tuneflow.music.ui.components.QueueSheet
 import com.tuneflow.music.ui.components.TrackOptionsSheet
+import com.tuneflow.music.ui.theme.SpotifyGreenBright
 import com.tuneflow.music.ui.screens.home.HomeScreen
 import com.tuneflow.music.ui.screens.library.CollectionMode
 import com.tuneflow.music.ui.screens.library.LibraryScreen
@@ -198,13 +199,13 @@ fun TuneFlowRoot(
                                 Icon(
                                     imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                                     contentDescription = tab.label,
-                                    tint = if (selected) SpotifyWhite else SpotifyGray,
+                                    tint = if (selected) SpotifyGreenBright else SpotifyGray,
                                     modifier = Modifier.size(24.dp)
                                 )
                                 Text(
                                     text = tab.label,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        color = if (selected) SpotifyWhite else SpotifyGray,
+                                        color = if (selected) SpotifyGreenBright else SpotifyGray,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                     )
                                 )

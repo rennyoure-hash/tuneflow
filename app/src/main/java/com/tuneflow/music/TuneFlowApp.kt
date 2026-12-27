@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
 class TuneFlowApp : Application() {
 
@@ -20,7 +21,8 @@ class TuneFlowApp : Application() {
         appScope.launch {
             val initResult = container.ytDlpService.ensureInitialized()
             if (initResult.isSuccess) {
-                container.ytDlpService.autoUpdateIfBundled()
+                val channel = runCatching { container.settingsStore.updateChannel.first() }.getOrDefault("STABLE")
+                container.ytDlpService.autoUpdateIfBundled(channel)
             }
         }
     }

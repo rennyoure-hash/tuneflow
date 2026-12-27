@@ -48,6 +48,7 @@ import com.tuneflow.music.ui.theme.SpotifyElevated
 import com.tuneflow.music.ui.theme.SpotifyGray
 import com.tuneflow.music.ui.theme.SpotifyGreen
 import com.tuneflow.music.ui.theme.SpotifyWhite
+import com.tuneflow.music.ui.theme.SpotifySurface
 import com.tuneflow.music.ui.theme.rememberDominantColor
 
 enum class CollectionMode {
@@ -72,12 +73,7 @@ fun PlaylistDetailScreen(
     bottomPadding: PaddingValues
 ) {
     val coverUrl = tracks.firstOrNull()?.thumbnailUrl
-    val fallbackAccent = when (mode) {
-        CollectionMode.LIKED -> Color(0xFF450AF5)
-        CollectionMode.DOWNLOADS -> Color(0xFF006450)
-        CollectionMode.CUSTOM -> Color(0xFF2E2E2E)
-    }
-    val headerColor = rememberDominantColor(coverUrl, fallback = fallbackAccent)
+    val headerColor = SpotifySurface
 
     LazyColumn(
         modifier = Modifier
@@ -119,10 +115,10 @@ fun PlaylistDetailScreen(
                         .background(
                             when (mode) {
                                 CollectionMode.LIKED -> Brush.linearGradient(
-                                    listOf(Color(0xFF450AF5), Color(0xFFC4EFD9))
+                                    listOf(SpotifyElevated, SpotifySurface)
                                 )
                                 CollectionMode.DOWNLOADS -> Brush.linearGradient(
-                                    listOf(Color(0xFF006450), Color(0xFF1DB954))
+                                    listOf(SpotifyElevated, SpotifySurface)
                                 )
                                 CollectionMode.CUSTOM -> Brush.linearGradient(
                                     listOf(SpotifyElevated, SpotifyElevated)

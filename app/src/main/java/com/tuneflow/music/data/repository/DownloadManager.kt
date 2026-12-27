@@ -6,6 +6,7 @@ import com.tuneflow.music.data.local.TrackEntity
 import com.tuneflow.music.data.ytdlp.YtDlpService
 import com.tuneflow.music.model.DownloadState
 import com.tuneflow.music.model.Track
+import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -34,6 +35,8 @@ class DownloadManager(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val activeJobs = ConcurrentHashMap<String, Job>()
     private val activeProcessIds = ConcurrentHashMap<String, String>()
+    private val downloadLock = Any()
+    private val deletingTrackIds = mutableSetOf<String>()
 
     private val _downloadStates = MutableStateFlow<Map<String, DownloadState>>(emptyMap())
     val downloadStates: StateFlow<Map<String, DownloadState>> = _downloadStates.asStateFlow()
@@ -42,7 +45,6 @@ class DownloadManager(
     val downloadEvents: SharedFlow<String> = _downloadEvents.asSharedFlow()
 
     fun startDownload(track: Track) {
-        if (activeJobs.containsKey(track.id)) return
         val processId = "dl_${UUID.randomUUID()}"
 
         // Register the job before it can run, preventing two rapid taps from
@@ -73,6 +75,10 @@ class DownloadManager(
                     _downloadEvents.tryEmit("Tersimpan offline: ${track.title}")
                 }.onFailure { err ->
                     if (err is CancellationException) throw err
+                    if (err is YoutubeDL.CanceledException) {
+                        _downloadStates.update { it - track.id }
+                        return@onFailure
+                    }
                     val msg = err.message ?: "Error tidak diketahui"
                     _downloadStates.update {
                         it + (track.id to DownloadState.Failed(msg))
@@ -95,17 +101,25 @@ class DownloadManager(
             }
         }
 
-        if (activeJobs.putIfAbsent(track.id, job) != null) {
+        val registered = synchronized(downloadLock) {
+            if (track.id in deletingTrackIds || activeJobs.putIfAbsent(track.id, job) != null) {
+                false
+            } else {
+                activeProcessIds[track.id] = processId
+                true
+            }
+        }
+        if (!registered) {
             job.cancel()
             return
         }
-        activeProcessIds[track.id] = processId
         job.start()
     }
 
     fun cancelDownload(trackId: String) {
-        val job = activeJobs.remove(trackId)
-        val processId = activeProcessIds.remove(trackId)
+        // Keep the slot reserved until the job's finally block confirms process shutdown.
+        val job = activeJobs[trackId]
+        val processId = activeProcessIds[trackId]
         job?.cancel()
         processId?.let(ytDlpService::cancelDownload)
         _downloadStates.update { it - trackId }
@@ -113,18 +127,37 @@ class DownloadManager(
 
     fun deleteDownload(track: Track) {
         scope.launch {
-            cancelDownload(track.id)
-            track.localFilePath?.let { path ->
-                runCatching { File(path).delete() }
+            val ownsDeleteSlot = synchronized(downloadLock) {
+                deletingTrackIds.add(track.id)
             }
-            dao.updateLocalFilePath(track.id, null)
-            _downloadStates.update { it - track.id }
+            if (!ownsDeleteSlot) return@launch
+
+            try {
+                val job = activeJobs[track.id]
+                val processId = activeProcessIds[track.id]
+                job?.cancel()
+                processId?.let(ytDlpService::cancelDownload)
+                job?.join()
+
+                val storedPath = dao.getTrackById(track.id)?.localFilePath ?: track.localFilePath
+                DownloadFilePolicy.deleteManagedFile(context, storedPath)
+                DownloadFilePolicy.cleanupTrackFiles(
+                    DownloadFilePolicy.directory(context),
+                    DownloadFilePolicy.trackKey(track.id)
+                )
+                dao.updateLocalFilePath(track.id, null)
+                _downloadStates.update { it - track.id }
+            } finally {
+                synchronized(downloadLock) {
+                    deletingTrackIds.remove(track.id)
+                }
+            }
         }
     }
 
     fun getDownloadedStorageBytes(): Long {
-        val dir = File(context.filesDir, "downloads")
+        val dir = DownloadFilePolicy.directory(context)
         if (!dir.exists()) return 0L
-        return dir.listFiles()?.sumOf { it.length() } ?: 0L
+        return dir.listFiles()?.filter { it.isFile && it.length() > 0L }?.sumOf { it.length() } ?: 0L
     }
 }

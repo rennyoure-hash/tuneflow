@@ -126,7 +126,7 @@ fun SettingsSheet(
                         val selected = updateChannel.equals(channel, ignoreCase = true)
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(22.dp))
                                 .background(if (selected) SpotifyGreen else SpotifySurface)
                                 .clickable { onSelectChannel(channel) }
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
@@ -202,7 +202,7 @@ fun SettingsSheet(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(SpotifyBlack)
                             .padding(10.dp)
                     ) {

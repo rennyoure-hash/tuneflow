@@ -1,6 +1,7 @@
 package com.tuneflow.music.data.ytdlp
 
 import com.tuneflow.music.model.Track
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -34,12 +35,20 @@ object YtDlpParser {
     }
 
     fun parseFlatPlaylistJsonOrThrow(jsonString: String): List<Track> {
-        val trimmed = jsonString.trim()
-        val start = trimmed.indexOf('{')
-        val end = trimmed.lastIndexOf('}')
-        if (start < 0 || end <= start) return emptyList()
+        // Avoid trim() + substring() allocations for the common clean-JSON response.
+        // yt-dlp can still emit diagnostics around the JSON, so isolate the JSON object
+        // only when there is actually non-JSON content around it.
+        val start = jsonString.indexOf('{')
+        val end = jsonString.lastIndexOf('}')
+        if (start < 0 || end <= start) {
+            throw SerializationException("No JSON object found in yt-dlp output")
+        }
 
-        val jsonSlice = trimmed.substring(start, end + 1)
+        val jsonSlice = if (start == 0 && end == jsonString.lastIndex) {
+            jsonString
+        } else {
+            jsonString.substring(start, end + 1)
+        }
         val root = json.parseToJsonElement(jsonSlice).jsonObject
         val entriesElement = root["entries"]
         return if (entriesElement is JsonArray) {

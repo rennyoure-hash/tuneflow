@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tuneflow.music.TuneFlowApp
+import com.tuneflow.music.data.security.ExternalUrlValidator
 import com.tuneflow.music.ui.navigation.TuneFlowRoot
 import com.tuneflow.music.ui.theme.TuneFlowTheme
 import com.tuneflow.music.ui.viewmodel.TuneFlowViewModel
@@ -57,11 +58,8 @@ class MainActivity : ComponentActivity() {
 
     private fun extractSharedText(intent: Intent?) {
         if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
-            val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
-            if (!shared.isNullOrBlank()) {
-                val urlMatch = Regex("https?://\\S+").find(shared)?.value ?: shared
-                sharedTextState = urlMatch
-            }
+            val shared = intent.getStringExtra(Intent.EXTRA_TEXT)
+            sharedTextState = shared?.let(ExternalUrlValidator::sanitizeSharedInput)
         }
     }
 

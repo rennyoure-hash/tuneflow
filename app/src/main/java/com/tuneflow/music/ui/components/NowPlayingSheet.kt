@@ -104,12 +104,6 @@ fun NowPlayingSheet(
     modifier: Modifier = Modifier
 ) {
     val track = playbackState.currentTrack ?: return
-    val extractedColor = rememberDominantColor(track.thumbnailUrl, fallback = Color(0xFF2B2B2B))
-    val topGradientColor by animateColorAsState(
-        targetValue = lerp(extractedColor, Color(0xFF2A2A2A), 0.15f),
-        label = "now_playing_top"
-    )
-
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var isDraggingSlider by remember { mutableStateOf(false) }
     var sliderDragValue by remember { mutableFloatStateOf(0f) }
@@ -125,15 +119,7 @@ fun NowPlayingSheet(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        topGradientColor,
-                        lerp(topGradientColor, SpotifyBlack, 0.55f),
-                        SpotifyBlack
-                    )
-                )
-            )
+            .background(SpotifyBlack)
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onDragStart = { verticalDrag = 0f },
@@ -204,7 +190,7 @@ fun NowPlayingSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
-                    .shadow(24.dp, RoundedCornerShape(10.dp))
+                    .shadow(24.dp, RoundedCornerShape(28.dp))
                     .clip(RoundedCornerShape(10.dp))
                     .background(SpotifyElevated),
                 contentAlignment = Alignment.Center
@@ -423,7 +409,7 @@ fun NowPlayingSheet(
 
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(22.dp))
                         .clickable { showSleepTimerDialog = true }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,

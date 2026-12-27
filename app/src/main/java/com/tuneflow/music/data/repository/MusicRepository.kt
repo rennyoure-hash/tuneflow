@@ -1,6 +1,8 @@
 package com.tuneflow.music.data.repository
 
 import android.net.Uri
+import android.os.SystemClock
+import android.util.Log
 import com.tuneflow.music.data.local.MusicDao
 import com.tuneflow.music.data.local.PlaylistEntity
 import com.tuneflow.music.data.local.PlaylistTrackCrossRef
@@ -44,23 +46,34 @@ class MusicRepository(
     suspend fun searchTracks(query: String): Result<List<Track>> {
         val clean = query.trim()
         if (clean.isEmpty()) return Result.success(emptyList())
-        if (!YtDlpParser.isDirectUrl(clean)) {
-            dao.insertSearchHistory(SearchHistoryEntity(clean))
-        }
+
+        val searchStartedAt = SystemClock.elapsedRealtime()
         return ytDlpService.searchTracks(clean).map { tracks ->
-            tracks.map { track ->
-                val saved = dao.getTrackById(track.id)
-                if (saved != null) {
-                    track.copy(
-                        isLiked = saved.isLiked,
-                        localFilePath = saved.localFilePath,
-                        lastPlayedAt = saved.lastPlayedAt,
-                        playCount = saved.playCount
-                    )
-                } else {
-                    track
-                }
+            if (tracks.isEmpty()) {
+                Log.d(
+                    "TuneFlowSearch",
+                    "repository complete • total=${SystemClock.elapsedRealtime() - searchStartedAt}ms • results=0"
+                )
+                return@map emptyList()
             }
+            val lookupStartedAt = SystemClock.elapsedRealtime()
+            val savedTracks = dao.getTracksByIds(tracks.map { it.id })
+            val merged = TrackMetadataMerger.merge(tracks, savedTracks)
+            val lookupMillis = SystemClock.elapsedRealtime() - lookupStartedAt
+            val totalMillis = SystemClock.elapsedRealtime() - searchStartedAt
+            Log.d(
+                "TuneFlowSearch",
+                "repository complete • total=${totalMillis}ms • local=${lookupMillis}ms • " +
+                    "results=${tracks.size} • saved=${savedTracks.size}"
+            )
+            merged
+        }
+    }
+
+    suspend fun recordSearchHistory(query: String) = withContext(Dispatchers.IO) {
+        val clean = query.trim()
+        if (clean.isNotEmpty() && !YtDlpParser.isDirectUrl(clean)) {
+            dao.insertSearchHistory(SearchHistoryEntity(clean))
         }
     }
 
@@ -72,7 +85,7 @@ class MusicRepository(
         val localPath = saved?.localFilePath ?: track.localFilePath
         if (!forceRefresh && !localPath.isNullOrBlank()) {
             val file = File(localPath)
-            if (file.exists() && file.length() > 0L) {
+            if (file.isFile && file.length() > 0L) {
                 return@withContext Result.success(Uri.fromFile(file))
             }
         }

@@ -108,7 +108,7 @@ fun LibraryScreen(
                 val selected = filter == item
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .background(if (selected) SpotifyGreen else SpotifyElevated)
                         .clickable { filter = item }
                         .padding(horizontal = 14.dp, vertical = 7.dp)
@@ -137,7 +137,7 @@ fun LibraryScreen(
                     PinnedLibraryTile(
                         title = "Lagu yang Disukai",
                         subtitle = "Playlist • ${likedTracks.size} lagu",
-                        gradientColors = listOf(Color(0xFF450AF5), Color(0xFFC4EFD9)),
+                        gradientColors = listOf(Color(0xFF5425A8), Color(0xFFB78AFF)),
                         icon = Icons.Filled.Favorite,
                         onClick = onOpenLiked
                     )
@@ -149,7 +149,7 @@ fun LibraryScreen(
                     PinnedLibraryTile(
                         title = "Download Offline",
                         subtitle = "Tersimpan di perangkat • ${downloadedTracks.size} lagu",
-                        gradientColors = listOf(Color(0xFF006450), Color(0xFF1DB954)),
+                        gradientColors = listOf(Color(0xFF21153F), Color(0xFF8B3DFF)),
                         icon = Icons.Filled.DownloadDone,
                         onClick = onOpenDownloads
                     )
@@ -169,7 +169,7 @@ fun LibraryScreen(
                         Box(
                             modifier = Modifier
                                 .size(62.dp)
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(16.dp))
                                 .background(SpotifyElevated),
                             contentAlignment = Alignment.Center
                         ) {
